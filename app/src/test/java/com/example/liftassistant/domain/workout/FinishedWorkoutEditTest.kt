@@ -19,35 +19,29 @@ class FinishedWorkoutEditTest {
     private val set = WorkoutSet(id = 1, workoutExerciseId = 1, order = 0, reps = 0, weight = 0f)
 
     @Test
-    fun setsInProgressKeepTheirCompletion() {
+    fun editingValuesNeverCompletesASet() {
         val filled = set.copy(reps = 8, weight = 100f)
-        assertNull(filled.withCompletionFor(inProgress, isBodyweight = false).completedAt)
+        assertNull(filled.withCompletionKept(isBodyweight = false).completedAt)
     }
 
     @Test
-    fun filledInSetOfFinishedWorkoutIsCompletedAtItsEnd() {
-        val filled = set.copy(reps = 8, weight = 100f)
-        assertEquals(end, filled.withCompletionFor(finished, isBodyweight = false).completedAt)
-    }
-
-    @Test
-    fun alreadyCompletedSetKeepsItsTime() {
+    fun completedSetKeepsItsTimeWhileFilledIn() {
         val earlier = Date(2_000_000L)
-        val filled = set.copy(reps = 8, weight = 100f, completedAt = earlier)
-        assertEquals(earlier, filled.withCompletionFor(finished, isBodyweight = false).completedAt)
+        val filled = set.copy(reps = 10, weight = 100f, completedAt = earlier)
+        assertEquals(earlier, filled.withCompletionKept(isBodyweight = false).completedAt)
     }
 
     @Test
-    fun clearedSetOfFinishedWorkoutIsNoLongerCompleted() {
+    fun clearingACompletedSetUncompletesIt() {
         val cleared = set.copy(reps = 0, weight = 100f, completedAt = end)
-        assertNull(cleared.withCompletionFor(finished, isBodyweight = false).completedAt)
+        assertNull(cleared.withCompletionKept(isBodyweight = false).completedAt)
     }
 
     @Test
-    fun bodyweightSetWithoutWeightCounts() {
-        val filled = set.copy(reps = 10, weight = 0f)
-        assertEquals(end, filled.withCompletionFor(finished, isBodyweight = true).completedAt)
-        assertNull(filled.withCompletionFor(finished, isBodyweight = false).completedAt)
+    fun bodyweightSetWithoutWeightStaysCompleted() {
+        val filled = set.copy(reps = 10, weight = 0f, completedAt = end)
+        assertEquals(end, filled.withCompletionKept(isBodyweight = true).completedAt)
+        assertNull(filled.withCompletionKept(isBodyweight = false).completedAt)
     }
 
     @Test

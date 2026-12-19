@@ -471,6 +471,22 @@ class UseCaseTest {
     }
 
     @Test
+    fun endingWithoutCompletingFilledInSetsKeepsOnlyTickedOnes() = runTest {
+        val (routineId, _) = upperRoutine()
+        val workoutId = startWorkout()(routineId)
+        val benchWe = store.tables.workoutExercises.values.first { it.exerciseId != null }
+        val benchSets = store.tables.sets.values.filter { it.workoutExerciseId == benchWe.id }.sortedBy { it.order }
+        val ticked = Date(50_000)
+        store.sets.updateWorkoutSet(benchSets[0].copy(reps = 5, weight = 185f, completedAt = ticked))
+        store.sets.updateWorkoutSet(benchSets[1].copy(reps = 5, weight = 185f))
+
+        endWorkout()(workoutId, completeFilledIn = false)
+
+        val completed = store.tables.sets.values.filter { it.isCompleted }
+        assertEquals(listOf(benchSets[0].id to ticked), completed.map { it.id to it.completedAt })
+    }
+
+    @Test
     fun endingAFinishedWorkoutChangesNothing() = runTest {
         val workoutId = store.workouts.insertWorkout(Workout(name = "Done", endTime = Date(1_000))).toInt()
         val before = store.tables

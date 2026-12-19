@@ -3,6 +3,7 @@ package com.example.liftassistant.data.repos
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.data.daos.WorkoutSetDao
 import kotlinx.coroutines.flow.Flow
+import java.util.Date
 
 class OfflineWorkoutSetRepository(
     private val workoutSetDao: WorkoutSetDao
@@ -24,4 +25,7 @@ class OfflineWorkoutSetRepository(
 
     override suspend fun findSetsForWorkoutExercise(workoutExerciseId: Int): List<WorkoutSet> =
         workoutSetDao.findSetsForWorkoutExercise(workoutExerciseId)
+
+    override suspend fun findLastTimeSets(exerciseId: Int, before: Date, excludeWorkoutId: Int): List<WorkoutSet> =
+        workoutSetDao.findLastTimeSets(exerciseId, before, excludeWorkoutId)
 }

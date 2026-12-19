@@ -264,6 +264,17 @@ class FakeStore {
         private fun ordered(workoutExerciseId: Int) =
             tables.sets.values.filter { it.workoutExerciseId == workoutExerciseId }.sortedBy { it.order }
         override fun getSetsForWorkoutExerciseStream(workoutExerciseId: Int) = flowOf(ordered(workoutExerciseId))
+        override suspend fun findLastTimeSets(exerciseId: Int, before: Date, excludeWorkoutId: Int): List<WorkoutSet> {
+            fun completedSets(workoutId: Int) = tables.workoutExercises.values
+                .filter { it.workoutId == workoutId && it.exerciseId == exerciseId }
+                .sortedWith(compareBy({ it.order }, { it.id }))
+                .flatMap { we -> tables.sets.values.filter { it.workoutExerciseId == we.id && it.isCompleted }.sortedWith(compareBy({ it.order }, { it.id })) }
+            val workout = tables.workouts.values
+                .filter { it.endTime != null && it.id != excludeWorkoutId && it.date.before(before) && completedSets(it.id).isNotEmpty() }
+                .maxWithOrNull(compareBy({ it.date }, { it.id }))
+                ?: return emptyList()
+            return completedSets(workout.id)
+        }
         override suspend fun insertWorkoutSet(workoutSet: WorkoutSet): Long {
             val (id, row) = idOr(workoutSet.id, { workoutSet.copy(id = it) }, workoutSet)
             write("insertWorkoutSet") { copy(sets = sets + (id to row)) }

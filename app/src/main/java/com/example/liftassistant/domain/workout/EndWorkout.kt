@@ -11,7 +11,8 @@ import java.util.Date
 /**
  * Ends a workout, in one transaction:
  * - sets its end time, which is what lets its sets count towards PR and latest weight (R-WT-2);
- * - marks the sets the user filled in as completed (see WorkoutSet.isFilledIn);
+ * - if [completeFilledIn], marks the sets the user filled in but didn't tick as completed
+ *   (see WorkoutSet.isFilledIn), so forgetting the ✓ doesn't lose them;
  * - copies each routine slot's set scheme onto its workout exercise, so later routine edits
  *   don't change this workout (R-RT-7).
  *
@@ -26,7 +27,7 @@ class EndWorkout(
     private val transactionRunner: TransactionRunner,
     private val now: () -> Date = { Date() }
 ) {
-    suspend operator fun invoke(workoutId: Int) = transactionRunner.run {
+    suspend operator fun invoke(workoutId: Int, completeFilledIn: Boolean = true) = transactionRunner.run {
         val workout = workoutRepository.findWorkout(workoutId) ?: return@run
         if (!workout.isInProgress) return@run
         val endedAt = now()
@@ -41,6 +42,7 @@ class EndWorkout(
                 )
             }
 
+            if (!completeFilledIn) return@forEach
             val exerciseId = workoutExercise.exerciseId ?: return@forEach
             val isBodyweight = exerciseRepository.findExerciseWithCategories(exerciseId)
                 ?.exercise?.isBodyweight ?: false

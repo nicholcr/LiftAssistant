@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.domain.workout.ExerciseCardRules
 import com.example.liftassistant.ui.formatDuration
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.Workout
@@ -284,7 +285,7 @@ private fun SummarySetRow(
         )
         Text(
             text = if (workoutSet.weight > 0f)
-                stringResource(R.string.weight_value, workoutSet.weight)
+                stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(workoutSet.weight))
             else
                 stringResource(R.string.not_logged),
             style = MaterialTheme.typography.bodyMedium,

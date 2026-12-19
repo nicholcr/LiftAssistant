@@ -19,13 +19,11 @@
     <string name="empty_filtered_exercise_list">No exercises found with this tag.</string>
     <string name="pr_weight">PR weight</string>
     <string name="latest_weight">Latest weight</string>
-    <string name="pr_weight_value">PR: %.1f lbs</string>
-    <string name="latest_weight_value">Latest: %.1f lbs</string>
     <string name="bodyweight_exercise">Bodyweight exercise</string>
-    <string name="bodyweight_added">BW + %.1f lbs</string>
-    <string name="bodyweight_assisted">BW − %.1f lbs</string>
+    <string name="bodyweight_added">BW + %s lb</string>
+    <string name="bodyweight_assisted">BW − %s lb</string>
     <string name="bodyweight_only">Bodyweight</string>
-    <string name="weight_value">%.1f lbs</string>
+    <string name="weight_value">%s lb</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="delete_exercise_confirmation">Are you sure you want to delete %s?</string>
@@ -124,5 +122,32 @@
     <plurals name="replace_tag_message">
         <item quantity="one">"%1$s" is used by %2$d routine slot. Pick a tag to use there instead.</item>
         <item quantity="other">"%1$s" is used by %2$d routine slots. Pick a tag to use there instead.</item>
+    </plurals>
+    <string name="card_pr">PR %s lb</string>
+    <string name="pr_badge">PR</string>
+    <string name="last_time_header">Last time</string>
+    <string name="last_time_value">%1$s × %2$d</string>
+    <string name="mark_complete_header">Mark complete</string>
+    <string name="mark_complete">Mark complete</string>
+    <string name="mark_not_complete">Mark not complete</string>
+    <string name="bodyweight_weight_header">+/− lb</string>
+    <string name="bodyweight_short">BW</string>
+    <string name="toggle_assistance">Switch between added weight and assistance</string>
+    <string name="recommend_increase">Increase weight</string>
+    <string name="recommend_stay">Stay at this weight</string>
+    <string name="recommend_decrease">Decrease weight</string>
+    <string name="recommend_less_assistance">Less assistance</string>
+    <string name="recommend_more_assistance">More assistance</string>
+    <string name="recommend_basis">(%1$s lb: %2$s)</string>
+    <string name="typo_check_title">Check this weight</string>
+    <string name="typo_check_above_pr">%1$s lb is %2$s lb above your PR. Is that right?</string>
+    <string name="typo_check_above_last_time">%1$s lb is %2$s lb above last time. Is that right?</string>
+    <string name="typo_check_confirm">Yes, mark complete</string>
+    <string name="typo_check_fix">Fix it</string>
+    <string name="new_prs_title">New PRs</string>
+    <string name="new_pr_line">%1$s: %2$s lb (was %3$s lb)</string>
+    <plurals name="complete_filled_in_sets">
+        <item quantity="one">Also mark %d filled-in set complete</item>
+        <item quantity="other">Also mark %d filled-in sets complete</item>
     </plurals>
 </resources>

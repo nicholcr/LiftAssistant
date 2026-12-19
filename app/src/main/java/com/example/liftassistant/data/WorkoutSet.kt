@@ -38,8 +38,8 @@ data class WorkoutSet(
 
     /**
      * Whether the user has filled this set in: some reps, and a weight unless the exercise is
-     * bodyweight (where 0 means plain bodyweight). Until sets get an explicit "Mark complete"
-     * button, ending a workout marks the sets that pass this check as completed.
+     * bodyweight (where 0 means plain bodyweight). Only such sets can be marked complete, and
+     * ending a workout offers to complete the ones the user filled in but didn't tick.
      */
     fun isFilledIn(isBodyweight: Boolean): Boolean = reps > 0 && (isBodyweight || weight != 0f)
 }
