@@ -78,13 +78,13 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.workoutExerciseRepository,
                 liftAssistantApplication().container.workoutSetRepository,
                 liftAssistantApplication().container.exerciseRepository,
-                liftAssistantApplication().container.routineSlotRepository,
                 liftAssistantApplication().container.startWorkout,
                 liftAssistantApplication().container.resolveFlexibleSlot,
                 liftAssistantApplication().container.quickAddExercise,
                 liftAssistantApplication().container.deleteSet,
                 liftAssistantApplication().container.reorderWorkoutExercises,
                 liftAssistantApplication().container.endWorkout,
+                liftAssistantApplication().container.updateWorkoutDetails,
                 this.createSavedStateHandle()
             )
         }
@@ -92,8 +92,6 @@ object AppViewModelProvider {
             WorkoutSummaryViewModel(
                 liftAssistantApplication().container.workoutRepository,
                 liftAssistantApplication().container.workoutExerciseRepository,
-                liftAssistantApplication().container.workoutSetRepository,
-                liftAssistantApplication().container.exerciseRepository,
                 this.createSavedStateHandle()
             )
         }

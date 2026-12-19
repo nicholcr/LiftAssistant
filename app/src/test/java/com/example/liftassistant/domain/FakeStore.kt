@@ -11,6 +11,7 @@ import com.example.liftassistant.data.RoutineSlotCategory
 import com.example.liftassistant.data.RoutineSlotWithCategories
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
+import com.example.liftassistant.data.WorkoutExerciseDetail
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.data.exerciseNameKey
@@ -230,6 +231,17 @@ class FakeStore {
         override fun getExercisesForWorkoutStream(workoutId: Int) =
             flowOf(tables.workoutExercises.values.filter { it.workoutId == workoutId }.sortedWith(compareBy({ it.order }, { it.id })))
         override fun getWorkoutExerciseStream(id: Int) = flowOf(tables.workoutExercises[id])
+        override fun getWorkoutExerciseDetailsStream(workoutId: Int) = flowOf(
+            tables.workoutExercises.values.filter { it.workoutId == workoutId }
+                .sortedWith(compareBy({ it.order }, { it.id })).map { row ->
+                WorkoutExerciseDetail(
+                    workoutExercise = row,
+                    exercise = row.exerciseId?.let { tables.exercises[it] }?.let(::withCategories),
+                    slot = row.routineSlotId?.let { tables.slots[it] }?.let(::withTags),
+                    sets = tables.sets.values.filter { it.workoutExerciseId == row.id }
+                )
+            }
+        )
         override fun getWorkoutsForExerciseStream(exerciseId: Int) = flowOf(tables.workoutExercises.values.filter { it.exerciseId == exerciseId })
         override suspend fun insertWorkoutExercise(workoutExercise: WorkoutExercise): Long {
             val (id, row) = idOr(workoutExercise.id, { workoutExercise.copy(id = it) }, workoutExercise)

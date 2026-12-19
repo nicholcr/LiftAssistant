@@ -9,9 +9,9 @@ import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.RoutineSlot
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
+import com.example.liftassistant.data.WorkoutExerciseDetail
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.data.repos.ExerciseRepository
-import com.example.liftassistant.data.repos.RoutineSlotRepository
 import com.example.liftassistant.data.repos.WorkoutExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
 import com.example.liftassistant.data.repos.WorkoutSetRepository
@@ -21,13 +21,20 @@ import com.example.liftassistant.domain.workout.QuickAddExercise
 import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
 import com.example.liftassistant.domain.workout.ResolveFlexibleSlot
 import com.example.liftassistant.domain.workout.StartWorkout
+import com.example.liftassistant.domain.workout.UpdateWorkoutDetails
+import com.example.liftassistant.domain.workout.withCompletionFor
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Date
 
 data class WorkoutExerciseItem(
     val workoutExercise: WorkoutExercise,
@@ -55,27 +62,44 @@ data class PerformWorkoutUiState(
     val unresolvedSlots: List<UnresolvedSlotItem> = emptyList(),
     val availableExercises: List<ExerciseWithCategories> = emptyList(),
     val isSaving: Boolean = false,
+    /** Set once the user ends the workout, to move on to the summary. */
     val isComplete: Boolean = false
-)
+) {
+    /** Editing a workout that had already ended before this screen opened (R-HI-4). */
+    val isEditingFinishedWorkout: Boolean
+        get() = workout?.isInProgress == false && !isComplete
+}
 
+/**
+ * Backs the workout screen, for a workout in progress and for editing a finished one. The state
+ * is read from the database as a Flow, so every write (here, from a routine edit, or anywhere
+ * else) shows up without the screen patching its own copy.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
 class PerformWorkoutViewModel(
     private val workoutRepository: WorkoutRepository,
     private val workoutExerciseRepository: WorkoutExerciseRepository,
     private val workoutSetRepository: WorkoutSetRepository,
     private val exerciseRepository: ExerciseRepository,
-    private val routineSlotRepository: RoutineSlotRepository,
     private val startWorkout: StartWorkout,
     private val resolveFlexibleSlot: ResolveFlexibleSlot,
     private val quickAdd: QuickAddExercise,
     private val deleteSetUseCase: DeleteSet,
     private val reorderWorkoutExercises: ReorderWorkoutExercises,
     private val endWorkoutUseCase: EndWorkout,
+    private val updateWorkoutDetails: UpdateWorkoutDetails,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
-    private val workoutId: Int? = savedStateHandle.get<Int>(PerformWorkoutDestination.workoutIdArg)
+    companion object {
+        private const val TIMEOUT_MILLIS = 5_000L
+    }
+
+    private val workoutIdArg: Int? = savedStateHandle.get<Int>(PerformWorkoutDestination.workoutIdArg)
     private val routineId: Int? = savedStateHandle.get<Int>(PerformWorkoutDestination.routineIdArg)
         ?.takeIf { it != -1 }
+
+    private val workoutId = MutableStateFlow<Int?>(null)
 
     /**
      * PR and latest weight per exercise. Read once: they only change when a workout ends, so
@@ -83,226 +107,154 @@ class PerformWorkoutViewModel(
      */
     private var statsByExercise: Map<Int, ExerciseStats> = emptyMap()
 
-    private val _uiState = MutableStateFlow(PerformWorkoutUiState())
-    val uiState: StateFlow<PerformWorkoutUiState> = _uiState.asStateFlow()
+    /** Orders from a drag that may not have come back from the database yet. */
+    private val draggedOrder = MutableStateFlow<Map<Int, Int>?>(null)
+
+    private val progress = MutableStateFlow(PerformWorkoutUiState())
 
     init {
         viewModelScope.launch {
-            loadExistingWorkout(workoutId ?: startWorkout(routineId))
+            statsByExercise = exerciseRepository.getExerciseStatsStream().first()
+            workoutId.value = workoutIdArg ?: startWorkout(routineId)
         }
     }
 
-    private suspend fun loadExistingWorkout(id: Int) {
-        statsByExercise = exerciseRepository.getExerciseStatsStream().first()
-        val workout = workoutRepository.getWorkoutStream(id)
-            .filterNotNull()
-            .first()
-        val workoutExercises = workoutExerciseRepository
-            .getExercisesForWorkoutStream(id)
-            .first()
-        val availableExercises = exerciseRepository
-            .getAllExercisesWithCategoriesStream()
-            .first()
-        val exerciseItems = mutableListOf<WorkoutExerciseItem>()
-        val unresolvedSlots = mutableListOf<UnresolvedSlotItem>()
-
-        workoutExercises.forEach { workoutExercise ->
-            if (workoutExercise.exerciseId != null) {
-                exerciseItems.add(buildExerciseItem(workoutExercise))
-            } else {
-                val slotWithTags = workoutExercise.routineSlotId?.let { slotId ->
-                    routineSlotRepository.findSlotWithCategories(slotId)
-                }
-                if (slotWithTags != null) {
-                    val filteredExercises = availableExercises.filter(slotWithTags::matches)
-                    unresolvedSlots.add(
-                        UnresolvedSlotItem(
-                            routineSlot = slotWithTags.slot,
-                            tags = slotWithTags.categories.map { it.name },
-                            availableExercises = filteredExercises
-                                .ifEmpty { availableExercises },
-                            workoutExerciseId = workoutExercise.id,
-                            order = workoutExercise.order
-                        )
-                    )
-                }
-            }
-        }
-
-        _uiState.update {
-            it.copy(
-                workout = workout,
-                exerciseItems = exerciseItems,
-                unresolvedSlots = unresolvedSlots,
-                availableExercises = availableExercises
-            )
-        }
-    }
-
-    private suspend fun buildExerciseItem(
-        workoutExercise: WorkoutExercise
-    ): WorkoutExerciseItem {
-        val exerciseId = workoutExercise.exerciseId ?: return WorkoutExerciseItem(
-            workoutExercise = workoutExercise,
-            exercise = Exercise(name = ""),
-            sets = emptyList()
-        )
-        val exerciseWithCategories = exerciseRepository
-            .getExerciseWithCategoriesStream(workoutExercise.exerciseId)
-            .filterNotNull()
-            .first()
-        val sets = workoutSetRepository
-            .getSetsForWorkoutExerciseStream(workoutExercise.id)
-            .first()
-        val setScheme = workoutExercise.setScheme
-            ?: workoutExercise.routineSlotId?.let { slotId ->
-                routineSlotRepository.findSlotWithCategories(slotId)?.slot?.setScheme
-            }
-        return WorkoutExerciseItem(
-            workoutExercise = workoutExercise,
-            exercise = exerciseWithCategories.exercise,
-            categories = exerciseWithCategories.categories.map { it.name },
-            sets = sets,
-            setScheme = setScheme,
-            stats = statsByExercise[exerciseId]
-        )
-    }
-
-    fun addExercise(exerciseWithCategories: ExerciseWithCategories) {
-        viewModelScope.launch {
-            val workoutId = _uiState.value.workout?.id ?: return@launch
-            val order = nextOrder(_uiState.value)
-            val workoutExercise = WorkoutExercise(
-                workoutId = workoutId,
-                exerciseId = exerciseWithCategories.exercise.id,
-                order = order
-            )
-            val workoutExerciseId = workoutExerciseRepository
-                .insertWorkoutExercise(workoutExercise)
-            _uiState.update { state ->
-                state.copy(
-                    exerciseItems = state.exerciseItems + WorkoutExerciseItem(
-                        workoutExercise = workoutExercise.copy(
-                            id = workoutExerciseId.toInt()
-                        ),
-                        exercise = exerciseWithCategories.exercise,
-                        categories = exerciseWithCategories.categories.map { it.name },
-                        stats = statsByExercise[exerciseWithCategories.exercise.id]
-                    )
+    val uiState: StateFlow<PerformWorkoutUiState> = workoutId.filterNotNull()
+        .flatMapLatest { id ->
+            combine(
+                workoutRepository.getWorkoutStream(id),
+                workoutExerciseRepository.getWorkoutExerciseDetailsStream(id),
+                exerciseRepository.getAllExercisesWithCategoriesStream(),
+                draggedOrder,
+                progress
+            ) { workout, details, exercises, dragged, progress ->
+                progress.copy(
+                    workout = workout,
+                    exerciseItems = exerciseItems(details, dragged),
+                    unresolvedSlots = unresolvedSlots(details, exercises),
+                    availableExercises = exercises
                 )
             }
         }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(TIMEOUT_MILLIS),
+            initialValue = PerformWorkoutUiState()
+        )
+
+    private fun exerciseItems(
+        details: List<WorkoutExerciseDetail>,
+        dragged: Map<Int, Int>?
+    ): List<WorkoutExerciseItem> {
+        val items = details.mapNotNull { detail ->
+            val exercise = detail.exercise ?: return@mapNotNull null
+            WorkoutExerciseItem(
+                workoutExercise = detail.workoutExercise,
+                exercise = exercise.exercise,
+                categories = exercise.categories.map { it.name },
+                sets = detail.orderedSets,
+                setScheme = detail.setScheme,
+                stats = statsByExercise[exercise.exercise.id]
+            )
+        }
+        // Use the dragged orders only while they still describe the same exercises.
+        if (dragged == null || dragged.keys != items.map { it.workoutExercise.id }.toSet()) return items
+        return items
+            .map { it.copy(workoutExercise = it.workoutExercise.copy(order = dragged.getValue(it.workoutExercise.id))) }
+            .sortedBy { it.workoutExercise.order }
     }
 
-    fun quickAddExercise(name: String) {
-        viewModelScope.launch {
-            val state = _uiState.value
-            val workoutId = state.workout?.id ?: return@launch
-            val result = quickAdd(workoutId, name, nextOrder(state))
-            _uiState.update { current ->
-                current.copy(
-                    exerciseItems = current.exerciseItems + WorkoutExerciseItem(
-                        workoutExercise = result.workoutExercise,
-                        exercise = result.exercise.exercise,
-                        categories = result.exercise.categories.map { it.name },
-                        stats = statsByExercise[result.exercise.exercise.id]
-                    )
-                )
-            }
+    private fun unresolvedSlots(
+        details: List<WorkoutExerciseDetail>,
+        exercises: List<ExerciseWithCategories>
+    ): List<UnresolvedSlotItem> = details
+        .filter { it.exercise == null }
+        .mapNotNull { detail ->
+            val slot = detail.slot ?: return@mapNotNull null
+            UnresolvedSlotItem(
+                routineSlot = slot.slot,
+                tags = slot.categories.map { it.name },
+                availableExercises = exercises.filter(slot::matches).ifEmpty { exercises },
+                workoutExerciseId = detail.workoutExercise.id,
+                order = detail.workoutExercise.order
+            )
         }
-    }
 
     private fun nextOrder(state: PerformWorkoutUiState): Int = WorkoutOrdering.nextOrder(
         state.exerciseItems.map { it.workoutExercise.order } +
             state.unresolvedSlots.map { it.order }
     )
 
-    fun addSet(workoutExerciseId: Int) {
+    fun addExercise(exerciseWithCategories: ExerciseWithCategories) {
+        val state = uiState.value
+        val workoutId = state.workout?.id ?: return
         viewModelScope.launch {
-            val exerciseItem = _uiState.value.exerciseItems
-                .find { it.workoutExercise.id == workoutExerciseId }
-                ?: return@launch
-            val order = exerciseItem.sets.size
-            val newSet = WorkoutSet(
-                workoutExerciseId = workoutExerciseId,
-                order = order,
-                reps = 0,
-                weight = 0f
-            )
-            val newSetId = workoutSetRepository.insertWorkoutSet(newSet)
-            val insertedSet = newSet.copy(id = newSetId.toInt())
-            _uiState.update { state ->
-                state.copy(
-                    exerciseItems = state.exerciseItems.map { item ->
-                        if (item.workoutExercise.id == workoutExerciseId) {
-                            item.copy(sets = item.sets + insertedSet)
-                        } else item
-                    }
+            workoutExerciseRepository.insertWorkoutExercise(
+                WorkoutExercise(
+                    workoutId = workoutId,
+                    exerciseId = exerciseWithCategories.exercise.id,
+                    order = nextOrder(state)
                 )
-            }
+            )
+        }
+    }
+
+    fun quickAddExercise(name: String) {
+        val state = uiState.value
+        val workoutId = state.workout?.id ?: return
+        viewModelScope.launch { quickAdd(workoutId, name, nextOrder(state)) }
+    }
+
+    fun addSet(workoutExerciseId: Int) {
+        val item = uiState.value.exerciseItems.find { it.workoutExercise.id == workoutExerciseId } ?: return
+        viewModelScope.launch {
+            workoutSetRepository.insertWorkoutSet(
+                WorkoutSet(
+                    workoutExerciseId = workoutExerciseId,
+                    order = item.sets.size,
+                    reps = 0,
+                    weight = 0f
+                )
+            )
         }
     }
 
     fun updateSet(updatedSet: WorkoutSet) {
+        val state = uiState.value
+        val workout = state.workout ?: return
+        val isBodyweight = state.exerciseItems
+            .find { it.workoutExercise.id == updatedSet.workoutExerciseId }
+            ?.exercise?.isBodyweight ?: false
         viewModelScope.launch {
-            workoutSetRepository.updateWorkoutSet(updatedSet)
-            _uiState.update { state ->
-                state.copy(
-                    exerciseItems = state.exerciseItems.map { item ->
-                        if (item.workoutExercise.id == updatedSet.workoutExerciseId) {
-                            item.copy(
-                                sets = item.sets.map { set ->
-                                    if (set.id == updatedSet.id) updatedSet else set
-                                }
-                            )
-                        } else item
-                    }
-                )
-            }
+            workoutSetRepository.updateWorkoutSet(updatedSet.withCompletionFor(workout, isBodyweight))
         }
     }
 
     fun deleteSet(workoutSet: WorkoutSet) {
-        viewModelScope.launch {
-            val remaining = deleteSetUseCase(workoutSet)
-            _uiState.update { state ->
-                state.copy(
-                    exerciseItems = state.exerciseItems.map { item ->
-                        if (item.workoutExercise.id == workoutSet.workoutExerciseId) {
-                            item.copy(sets = remaining)
-                        } else item
-                    }
-                )
-            }
-        }
+        viewModelScope.launch { deleteSetUseCase(workoutSet) }
     }
 
     fun reorderExercises(fromIndex: Int, toIndex: Int) {
-        val currentItems = _uiState.value.exerciseItems
-        if (fromIndex < 0 || fromIndex >= currentItems.size ||
-            toIndex < 0 || toIndex >= currentItems.size) return
+        val currentItems = uiState.value.exerciseItems
+        if (fromIndex !in currentItems.indices || toIndex !in currentItems.indices) return
 
-        val reorderedItems = WorkoutOrdering.move(
-            items = currentItems,
+        val reordered = WorkoutOrdering.move(
+            items = currentItems.map { it.workoutExercise },
             fromIndex = fromIndex,
             toIndex = toIndex,
-            orderOf = { it.workoutExercise.order },
-            withOrder = { item, order ->
-                item.copy(workoutExercise = item.workoutExercise.copy(order = order))
-            }
+            orderOf = { it.order },
+            withOrder = { workoutExercise, order -> workoutExercise.copy(order = order) }
         )
-        _uiState.update { it.copy(exerciseItems = reorderedItems) }
-        viewModelScope.launch {
-            reorderWorkoutExercises(reorderedItems.map { it.workoutExercise })
-        }
+        draggedOrder.value = reordered.associate { it.id to it.order }
+        viewModelScope.launch { reorderWorkoutExercises(reordered) }
     }
 
     fun endWorkout() {
+        val workoutId = uiState.value.workout?.id ?: return
         viewModelScope.launch {
-            val workoutId = _uiState.value.workout?.id ?: return@launch
-            _uiState.update { it.copy(isSaving = true) }
+            progress.update { it.copy(isSaving = true) }
             endWorkoutUseCase(workoutId)
-            _uiState.update { it.copy(isSaving = false, isComplete = true) }
+            progress.update { it.copy(isSaving = false, isComplete = true) }
         }
     }
 
@@ -311,35 +263,17 @@ class PerformWorkoutViewModel(
         exerciseWithCategories: ExerciseWithCategories
     ) {
         viewModelScope.launch {
-            val workoutId = _uiState.value.workout?.id ?: return@launch
-
-            val sets = resolveFlexibleSlot(
+            resolveFlexibleSlot(
                 workoutExerciseId = unresolvedSlot.workoutExerciseId,
                 exerciseId = exerciseWithCategories.exercise.id,
                 setScheme = unresolvedSlot.routineSlot.setScheme
             )
-            val newItem = WorkoutExerciseItem(
-                workoutExercise = WorkoutExercise(
-                    id = unresolvedSlot.workoutExerciseId,
-                    workoutId = workoutId,
-                    exerciseId = exerciseWithCategories.exercise.id,
-                    order = unresolvedSlot.order,
-                    routineSlotId = unresolvedSlot.routineSlot.id
-                ),
-                exercise = exerciseWithCategories.exercise,
-                categories = exerciseWithCategories.categories.map { it.name },
-                sets = sets,
-                setScheme = unresolvedSlot.routineSlot.setScheme,
-                stats = statsByExercise[exerciseWithCategories.exercise.id]
-            )
-            _uiState.update { state ->
-                state.copy(
-                    exerciseItems = WorkoutOrdering.insertByOrder(
-                        state.exerciseItems, newItem
-                    ) { it.workoutExercise.order },
-                    unresolvedSlots = state.unresolvedSlots - unresolvedSlot
-                )
-            }
         }
+    }
+
+    /** Saves a finished workout's name and times; the result says why it was refused. */
+    suspend fun updateDetails(name: String, start: Date, end: Date): UpdateWorkoutDetails.Result {
+        val workout = uiState.value.workout ?: return UpdateWorkoutDetails.Result.NOT_FINISHED
+        return updateWorkoutDetails(workout, name, start, end)
     }
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.formatDuration
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
@@ -66,6 +68,7 @@ object WorkoutSummaryDestination : NavigationDestination {
 fun WorkoutSummaryScreen(
     navigateBack: () -> Unit,
     onNavigateUp: () -> Unit,
+    navigateToEditWorkout: (Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: WorkoutSummaryViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
@@ -83,6 +86,14 @@ fun WorkoutSummaryScreen(
                 scrollBehavior = scrollBehavior,
                 navigateUp = onNavigateUp,
                 actions = {
+                    uiState.workout?.let { workout ->
+                        IconButton(onClick = { navigateToEditWorkout(workout.id) }) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.edit_workout)
+                            )
+                        }
+                    }
                     IconButton(onClick = { showDeleteDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
@@ -340,13 +351,6 @@ private fun DeleteWorkoutDialog(
 private fun formatDate(date: Date): String {
     val formatter = SimpleDateFormat("EEE, MMM d yyyy", Locale.getDefault())
     return formatter.format(date)
-}
-
-private fun formatDuration(durationMillis: Long): String {
-    val totalMinutes = durationMillis / 1000 / 60
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }
 
 @Preview(showBackground = true)

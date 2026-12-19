@@ -39,6 +39,11 @@
     <string name="create_and_add_exercise">Create and add "%s"</string>
     <string name="new_exercise">New exercise</string>
     <string name="end_workout">End workout</string>
+    <string name="edit_workout">Edit workout</string>
+    <string name="workout_name">Name</string>
+    <string name="workout_start">Start</string>
+    <string name="workout_end">End</string>
+    <string name="workout_end_before_start">The end must be after the start.</string>
     <string name="end_workout_confirmation">Are you sure you want to end this workout?</string>
     <string name="no_sets_logged">No sets logged yet.</string>
     <string name="set_header">Set</string>

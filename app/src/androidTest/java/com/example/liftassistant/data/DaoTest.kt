@@ -155,6 +155,26 @@ class DaoTest {
     }
 
     @Test
+    fun workoutExerciseDetailsCarryExerciseAndOrderedSets() = runTest {
+        val a = exercise("A")
+        val b = exercise("B")
+        val workoutId = workout(date = 1_000)
+        val second = workoutExercise(workoutId, b, order = 1)
+        val first = workoutExercise(workoutId, a, order = 0)
+        set(first, order = 1, reps = 5, weight = 100f)
+        set(first, order = 0, reps = 8, weight = 90f)
+        db.exerciseDao().update(db.exerciseDao().findExerciseWithCategories(b)!!.exercise.copy(archivedAt = Date(), nameKey = null))
+
+        val details = db.workoutExerciseDao().getWorkoutExerciseDetails(workoutId).first()
+        assertEquals(listOf(first, second), details.map { it.workoutExercise.id })
+        assertEquals("A", details[0].exercise?.exercise?.name)
+        assertEquals(listOf(8, 5), details[0].orderedSets.map { it.reps })
+        // Archived exercises still show in past workouts.
+        assertEquals("B", details[1].exercise?.exercise?.name)
+        assertTrue(details[1].sets.isEmpty())
+    }
+
+    @Test
     fun inProgressWorkoutIsTheOneWithoutAnEndTime() = runTest {
         workout(date = 1_000)
         val open = workout(date = 2_000, endTime = null)
