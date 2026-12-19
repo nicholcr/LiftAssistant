@@ -132,7 +132,7 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   at 0 added weight never count. Replaced by "Mark complete" (P-CARD-5).
 - R-WO-9: Rest timer button: tap to start or cancel, long-press to change the duration
   (default 90 s). At zero the phone vibrates and plays a sound. The timer is the next
-  priority after the refactor (decided); improvements are under discussion **(Q2)**.
+  priority after the refactor (decided); see section 6.3.
 - R-WO-10: End workout asks for confirmation, records the end time, and opens the
   summary.
 - Current gaps:
@@ -189,7 +189,7 @@ Set   Last time    Weight    Reps    Mark complete
   right?" first.
 - P-CARD-8: The end-workout dialog lists the new PRs so they can be checked before saving.
 
-### 6.2 Bodyweight exercises (proposed, under review)
+### 6.2 Bodyweight exercises (agreed 2026-12-19)
 
 - The weight field accepts negative values. The number keyboard on many phones has no
   minus key, so bodyweight exercises get a **+ / −** toggle next to the field.
@@ -199,8 +199,21 @@ Set   Last time    Weight    Reps    Mark complete
 - Recommendation wording for assisted sets: ▲ **Less assistance** / ● Stay / ▼ **More
   assistance**. Added-load sets keep Increase / Stay / Decrease.
 - Typo guard: 25% doesn't work near 0, so bodyweight exercises use a fixed jump instead
-  (**[Guess]** more than 25 lb from the PR or the reference weight) **(Q3)**.
+  (more than 25 lb from the PR or the reference weight).
 - Not planned: storing the user's own body weight.
+
+### 6.3 Rest timer duration picker (proposed, under review)
+
+- Long-pressing the timer opens a **radial dial** instead of a list of times (decided).
+- Turning clockwise adds 1 second per tick, counter-clockwise removes it (decided).
+  Range 0:01 to 99:59 (decided).
+- **[Guess]** One full turn = 60 seconds (6° per second), like a clock's second hand.
+  A haptic tick every 5 seconds, and a stronger one at each whole minute.
+- **[Guess]** Since 99:59 would take 100 turns, tapping the minutes in the centre
+  readout lets you type the minutes directly; the dial then fine-tunes seconds.
+- The centre shows the time as `m:ss` and Done / Cancel buttons.
+- Open: remember the last duration, a duration per exercise, auto-start on Mark
+  complete, keep running and alert with the screen off **(Q2)**.
 
 ## 7. History
 
@@ -266,8 +279,6 @@ names, editing finished workouts, and feature priority.
 
 1. **Flexible slots and tags** (section 5.1). Built-in tags that can't be changed, plus
    custom ones, and slots that match several tags?
-2. **Timer improvements.** Which of these: remember the duration, a duration per
-   exercise or per slot, start automatically on Mark complete, keep running with the
-   screen off and alert through a notification?
-3. **Bodyweight exercises** (section 6.2). The + / − toggle, the assistance wording,
-   and the 25 lb typo guard?
+2. **Timer.** Radial dial decided (section 6.3). Remaining: how fast the dial turns, and
+   whether to remember the duration, set it per exercise, auto-start on Mark complete,
+   and keep running with the screen off.
