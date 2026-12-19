@@ -175,6 +175,7 @@ fun PerformWorkoutScreen(
                 uiState = uiState,
                 onAddSet = viewModel::addSet,
                 onUpdateSet = viewModel::updateSet,
+                onToggleComplete = viewModel::toggleComplete,
                 onDeleteSet = viewModel::deleteSet,
                 onReorder = viewModel::reorderExercises,
                 onResolveSlot = viewModel::resolveSlot,
@@ -187,10 +188,18 @@ fun PerformWorkoutScreen(
     if (showEndWorkoutDialog) {
         EndWorkoutDialog(
             isSaving = uiState.isSaving,
-            onConfirm = {
-                viewModel.endWorkout()
-            },
+            filledInNotCompleted = uiState.filledInNotCompletedCount,
+            newPrs = uiState::newPrs,
+            onConfirm = viewModel::endWorkout,
             onDismiss = { showEndWorkoutDialog = false }
+        )
+    }
+
+    uiState.pendingCompletion?.let { pending ->
+        TypoCheckDialog(
+            warning = pending.warning,
+            onConfirm = viewModel::confirmPendingCompletion,
+            onDismiss = viewModel::dismissPendingCompletion
         )
     }
 
@@ -225,6 +234,7 @@ private fun PerformWorkoutContent(
     uiState: PerformWorkoutUiState,
     onAddSet: (Int) -> Unit,
     onUpdateSet: (WorkoutSet) -> Unit,
+    onToggleComplete: (WorkoutSet) -> Unit,
     onDeleteSet: (WorkoutSet) -> Unit,
     onReorder: (Int, Int) -> Unit,
     onResolveSlot: (UnresolvedSlotItem, ExerciseWithCategories) -> Unit,
@@ -260,6 +270,7 @@ private fun PerformWorkoutContent(
                         exerciseItem = exerciseItem,
                         onAddSet = { onAddSet(exerciseItem.workoutExercise.id) },
                         onUpdateSet = onUpdateSet,
+                        onToggleComplete = onToggleComplete,
                         onDeleteSet = onDeleteSet,
                         dragHandle = {
                             Icon(

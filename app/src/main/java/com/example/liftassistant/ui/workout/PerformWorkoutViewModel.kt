@@ -22,7 +22,13 @@ import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
 import com.example.liftassistant.domain.workout.ResolveFlexibleSlot
 import com.example.liftassistant.domain.workout.StartWorkout
 import com.example.liftassistant.domain.workout.UpdateWorkoutDetails
-import com.example.liftassistant.domain.workout.withCompletionFor
+import com.example.liftassistant.data.SetScheme
+import com.example.liftassistant.domain.workout.ExerciseCardRules
+import com.example.liftassistant.domain.workout.Recommendation
+import com.example.liftassistant.domain.workout.RepTarget
+import com.example.liftassistant.domain.workout.TypoWarning
+import com.example.liftassistant.domain.workout.repTarget
+import com.example.liftassistant.domain.workout.withCompletionKept
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,8 +49,33 @@ data class WorkoutExerciseItem(
     val sets: List<WorkoutSet> = emptyList(),
     val setScheme: String? = null,
     /** PR and latest weight from finished workouts; null if the exercise has no history. */
-    val stats: ExerciseStats? = null
-)
+    val stats: ExerciseStats? = null,
+    /** Completed sets of the previous finished workout with this exercise (P-CARD-1). */
+    val lastTime: List<WorkoutSet> = emptyList()
+) {
+    /** Increase / stay / decrease, judged on last time against this workout's targets (P-CARD-3). */
+    val recommendation: Recommendation?
+        get() = ExerciseCardRules.recommend(lastTime, targets)
+
+    /** Each set's rep target from this workout's plan, else from the set scheme. */
+    private val targets: List<RepTarget?>
+        get() {
+            val planned = setScheme?.let(SetScheme::parse).orEmpty()
+            val count = maxOf(sets.size, planned.size, lastTime.size)
+            return List(count) { index ->
+                sets.getOrNull(index)?.repTarget
+                    ?: planned.getOrNull(index)?.let { RepTarget(it.reps, it.repsMax) }
+            }
+        }
+
+    fun isNewPr(set: WorkoutSet): Boolean = ExerciseCardRules.isNewPr(set, stats?.prWeight)
+}
+
+/** A PR that ending the workout will save (P-CARD-8). */
+data class NewPr(val exerciseName: String, val weight: Float, val previousPr: Float)
+
+/** A ✓ waiting for the user to confirm an unusually heavy weight (P-CARD-7). */
+data class PendingCompletion(val set: WorkoutSet, val warning: TypoWarning)
 
 data class UnresolvedSlotItem(
     val routineSlot: RoutineSlot,
@@ -63,8 +94,31 @@ data class PerformWorkoutUiState(
     val availableExercises: List<ExerciseWithCategories> = emptyList(),
     val isSaving: Boolean = false,
     /** Set once the user ends the workout, to move on to the summary. */
-    val isComplete: Boolean = false
+    val isComplete: Boolean = false,
+    val pendingCompletion: PendingCompletion? = null
 ) {
+    /** Sets filled in but not ticked; ending the workout offers to complete them. */
+    val filledInNotCompletedCount: Int
+        get() = exerciseItems.sumOf { item ->
+            item.sets.count { !it.isCompleted && it.isFilledIn(item.exercise.isBodyweight) }
+        }
+
+    /**
+     * The PRs ending the workout would set: per exercise, the heaviest completed set above its PR
+     * (with [includeFilledIn], counting filled-in sets that will be completed too).
+     */
+    fun newPrs(includeFilledIn: Boolean): List<NewPr> = exerciseItems
+        .groupBy { it.exercise.id }
+        .mapNotNull { (_, items) ->
+            val item = items.first()
+            val previous = item.stats?.prWeight ?: return@mapNotNull null
+            val best = items.flatMap { it.sets }
+                .filter { (it.isCompleted || (includeFilledIn && it.isFilledIn(item.exercise.isBodyweight))) && it.reps >= 1 }
+                .maxOfOrNull { it.weight }
+                ?: return@mapNotNull null
+            if (best > previous) NewPr(item.exercise.name, best, previous) else null
+        }
+
     /** Editing a workout that had already ended before this screen opened (R-HI-4). */
     val isEditingFinishedWorkout: Boolean
         get() = workout?.isInProgress == false && !isComplete
@@ -112,10 +166,55 @@ class PerformWorkoutViewModel(
 
     private val progress = MutableStateFlow(PerformWorkoutUiState())
 
+    /** "Last time" sets per exercise id. Like the stats, they only change when a workout ends. */
+    private val lastTimes = MutableStateFlow<Map<Int, List<WorkoutSet>>>(emptyMap())
+
+    /** Workout exercises whose untouched rows already got last time's weights (P-CARD-4). */
+    private val prefilled = mutableSetOf<Int>()
+
     init {
         viewModelScope.launch {
             statsByExercise = exerciseRepository.getExerciseStatsStream().first()
-            workoutId.value = workoutIdArg ?: startWorkout(routineId)
+            val id = workoutIdArg ?: startWorkout(routineId)
+            workoutId.value = id
+            workoutExerciseRepository.getWorkoutExerciseDetailsStream(id).collect { details ->
+                loadLastTimes(id, details)
+            }
+        }
+    }
+
+    private suspend fun loadLastTimes(workoutId: Int, details: List<WorkoutExerciseDetail>) {
+        val workout = workoutRepository.findWorkout(workoutId) ?: return
+        val known = lastTimes.value
+        val loaded = details.mapNotNull { it.workoutExercise.exerciseId }
+            .distinct()
+            .filter { it !in known }
+            .associateWith { workoutSetRepository.findLastTimeSets(it, workout.date, workoutId) }
+        if (loaded.isNotEmpty()) lastTimes.update { it + loaded }
+        if (workout.isInProgress) prefillWeights(details)
+    }
+
+    /**
+     * P-CARD-4: rows nobody has touched (no weight, no reps, not completed) start at last time's
+     * weight for that set number, or the row above's. Done once per exercise while this screen is
+     * open, so a weight the user clears stays cleared.
+     */
+    private suspend fun prefillWeights(details: List<WorkoutExerciseDetail>) {
+        details.forEach { detail ->
+            val exerciseId = detail.workoutExercise.exerciseId ?: return@forEach
+            if (!prefilled.add(detail.workoutExercise.id)) return@forEach
+            val lastTime = lastTimes.value[exerciseId].orEmpty()
+            var previous: Float? = null
+            detail.orderedSets.forEachIndexed { index, set ->
+                val untouched = set.weight == 0f && set.reps == 0 && !set.isCompleted
+                val weight = ExerciseCardRules.prefillWeight(index, lastTime, previous)
+                if (untouched && weight != null && weight != 0f) {
+                    workoutSetRepository.updateWorkoutSet(set.copy(weight = weight))
+                    previous = weight
+                } else {
+                    previous = if (untouched) weight else set.weight
+                }
+            }
         }
     }
 
@@ -125,12 +224,12 @@ class PerformWorkoutViewModel(
                 workoutRepository.getWorkoutStream(id),
                 workoutExerciseRepository.getWorkoutExerciseDetailsStream(id),
                 exerciseRepository.getAllExercisesWithCategoriesStream(),
-                draggedOrder,
+                combine(draggedOrder, lastTimes, ::Pair),
                 progress
-            ) { workout, details, exercises, dragged, progress ->
+            ) { workout, details, exercises, (dragged, lastTimes), progress ->
                 progress.copy(
                     workout = workout,
-                    exerciseItems = exerciseItems(details, dragged),
+                    exerciseItems = exerciseItems(details, dragged, lastTimes),
                     unresolvedSlots = unresolvedSlots(details, exercises),
                     availableExercises = exercises
                 )
@@ -144,7 +243,8 @@ class PerformWorkoutViewModel(
 
     private fun exerciseItems(
         details: List<WorkoutExerciseDetail>,
-        dragged: Map<Int, Int>?
+        dragged: Map<Int, Int>?,
+        lastTimes: Map<Int, List<WorkoutSet>>
     ): List<WorkoutExerciseItem> {
         val items = details.mapNotNull { detail ->
             val exercise = detail.exercise ?: return@mapNotNull null
@@ -154,7 +254,8 @@ class PerformWorkoutViewModel(
                 categories = exercise.categories.map { it.name },
                 sets = detail.orderedSets,
                 setScheme = detail.setScheme,
-                stats = statsByExercise[exercise.exercise.id]
+                stats = statsByExercise[exercise.exercise.id],
+                lastTime = lastTimes[exercise.exercise.id].orEmpty()
             )
         }
         // Use the dragged orders only while they still describe the same exercises.
@@ -207,27 +308,69 @@ class PerformWorkoutViewModel(
 
     fun addSet(workoutExerciseId: Int) {
         val item = uiState.value.exerciseItems.find { it.workoutExercise.id == workoutExerciseId } ?: return
+        val weight = ExerciseCardRules.prefillWeight(item.sets.size, item.lastTime, item.sets.lastOrNull()?.weight)
         viewModelScope.launch {
             workoutSetRepository.insertWorkoutSet(
                 WorkoutSet(
                     workoutExerciseId = workoutExerciseId,
-                    order = item.sets.size,
+                    order = (item.sets.maxOfOrNull { it.order } ?: -1) + 1,
                     reps = 0,
-                    weight = 0f
+                    weight = weight ?: 0f
                 )
             )
         }
     }
 
+    private fun itemFor(set: WorkoutSet) =
+        uiState.value.exerciseItems.find { it.workoutExercise.id == set.workoutExerciseId }
+
+    /** Saves typed weight and reps; called on every change so nothing waits on focus. */
     fun updateSet(updatedSet: WorkoutSet) {
-        val state = uiState.value
-        val workout = state.workout ?: return
-        val isBodyweight = state.exerciseItems
-            .find { it.workoutExercise.id == updatedSet.workoutExerciseId }
-            ?.exercise?.isBodyweight ?: false
+        val isBodyweight = itemFor(updatedSet)?.exercise?.isBodyweight ?: false
         viewModelScope.launch {
-            workoutSetRepository.updateWorkoutSet(updatedSet.withCompletionFor(workout, isBodyweight))
+            workoutSetRepository.updateWorkoutSet(updatedSet.withCompletionKept(isBodyweight))
         }
+    }
+
+    /**
+     * The ✓ button (P-CARD-5). [set] carries the row's current values. Un-ticking is immediate;
+     * ticking a filled-in set asks first when the weight looks like a typo (P-CARD-7).
+     */
+    fun toggleComplete(set: WorkoutSet) {
+        val item = itemFor(set) ?: return
+        if (set.isCompleted) {
+            viewModelScope.launch { workoutSetRepository.updateWorkoutSet(set.copy(completedAt = null)) }
+            return
+        }
+        if (!set.isFilledIn(item.exercise.isBodyweight)) return
+        val warning = ExerciseCardRules.typoWarning(
+            weight = set.weight,
+            isBodyweight = item.exercise.isBodyweight,
+            prWeight = item.stats?.prWeight,
+            referenceWeight = item.recommendation?.referenceWeight ?: item.lastTime.maxOfOrNull { it.weight }
+        )
+        if (warning != null) {
+            progress.update { it.copy(pendingCompletion = PendingCompletion(set, warning)) }
+        } else {
+            complete(set)
+        }
+    }
+
+    fun confirmPendingCompletion() {
+        val pending = progress.value.pendingCompletion ?: return
+        progress.update { it.copy(pendingCompletion = null) }
+        complete(pending.set)
+    }
+
+    fun dismissPendingCompletion() {
+        progress.update { it.copy(pendingCompletion = null) }
+    }
+
+    private fun complete(set: WorkoutSet) {
+        val workout = uiState.value.workout ?: return
+        // A set ticked while editing a finished workout counts as done when that workout ended.
+        val completedAt = workout.endTime ?: Date()
+        viewModelScope.launch { workoutSetRepository.updateWorkoutSet(set.copy(completedAt = completedAt)) }
     }
 
     fun deleteSet(workoutSet: WorkoutSet) {
@@ -249,11 +392,11 @@ class PerformWorkoutViewModel(
         viewModelScope.launch { reorderWorkoutExercises(reordered) }
     }
 
-    fun endWorkout() {
+    fun endWorkout(completeFilledIn: Boolean) {
         val workoutId = uiState.value.workout?.id ?: return
         viewModelScope.launch {
             progress.update { it.copy(isSaving = true) }
-            endWorkoutUseCase(workoutId)
+            endWorkoutUseCase(workoutId, completeFilledIn)
             progress.update { it.copy(isSaving = false, isComplete = true) }
         }
     }

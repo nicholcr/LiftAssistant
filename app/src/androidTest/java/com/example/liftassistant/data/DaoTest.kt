@@ -175,6 +175,25 @@ class DaoTest {
     }
 
     @Test
+    fun lastTimeIsThePreviousFinishedWorkoutWithCompletedSets() = runTest {
+        val bench = exercise("Bench")
+        val older = workout(date = 1_000)
+        val unticked = workout(date = 2_000)
+        val current = workout(date = 3_000, endTime = null)
+        val olderWe = workoutExercise(older, bench, order = 0)
+        set(olderWe, order = 1, reps = 10, weight = 135f)
+        set(olderWe, order = 0, reps = 12, weight = 125f)
+        set(olderWe, order = 2, reps = 5, weight = 145f, completed = false)
+        set(workoutExercise(unticked, bench, order = 0), order = 0, reps = 8, weight = 150f, completed = false)
+        set(workoutExercise(current, bench, order = 0), order = 0, reps = 8, weight = 155f)
+
+        val lastTime = db.workoutSetDao().findLastTimeSets(bench, before = Date(3_000), excludeWorkoutId = current)
+        assertEquals(listOf(125f to 12, 135f to 10), lastTime.map { it.weight to it.reps })
+        // Editing the older workout sees nothing before it.
+        assertTrue(db.workoutSetDao().findLastTimeSets(bench, before = Date(1_000), excludeWorkoutId = older).isEmpty())
+    }
+
+    @Test
     fun inProgressWorkoutIsTheOneWithoutAnEndTime() = runTest {
         workout(date = 1_000)
         val open = workout(date = 2_000, endTime = null)

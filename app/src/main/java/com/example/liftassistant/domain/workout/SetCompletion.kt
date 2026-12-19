@@ -1,15 +1,11 @@
 package com.example.liftassistant.domain.workout
 
-import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutSet
 
 /**
- * The set as it should be saved after an edit. During a workout, completion is decided when the
- * workout ends (EndWorkout), so it is left alone. In a finished workout (R-HI-4) a set counts as
- * completed exactly when it is filled in, so editing old sets corrects PR and latest weight
- * (R-WT-3). A set that becomes completed takes the workout's end time.
+ * The set as it should be saved after its weight or reps change. A set is completed only with
+ * the ✓ button (P-CARD-5); clearing a completed set's reps takes the completion away, so an
+ * empty set never counts.
  */
-fun WorkoutSet.withCompletionFor(workout: Workout, isBodyweight: Boolean): WorkoutSet {
-    val endTime = workout.endTime ?: return this
-    return copy(completedAt = if (isFilledIn(isBodyweight)) completedAt ?: endTime else null)
-}
+fun WorkoutSet.withCompletionKept(isBodyweight: Boolean): WorkoutSet =
+    if (isCompleted && !isFilledIn(isBodyweight)) copy(completedAt = null) else this
