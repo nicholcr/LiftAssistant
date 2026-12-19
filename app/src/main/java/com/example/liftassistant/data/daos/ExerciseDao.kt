@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseCategory
+import com.example.liftassistant.data.ExerciseUsage
 import com.example.liftassistant.data.ExerciseWithCategories
 import kotlinx.coroutines.flow.Flow
 
@@ -28,6 +29,28 @@ interface ExerciseDao {
 
     @Delete
     suspend fun delete(exercise: Exercise)
+
+    @Query("SELECT COUNT(DISTINCT workoutId) FROM workout_exercises WHERE exerciseId = :exerciseId")
+    suspend fun countWorkoutsUsingExercise(exerciseId: Int): Int
+
+    @Query("SELECT COUNT(DISTINCT routineId) FROM routine_slots WHERE fixedExerciseId = :exerciseId")
+    suspend fun countRoutinesUsingExercise(exerciseId: Int): Int
+
+    /**
+     * Deletes [exercise] only if no workout or routine refers to it. Returns the usage that was
+     * found: when [ExerciseUsage.isInUse] is true, nothing was deleted.
+     */
+    @Transaction
+    suspend fun deleteIfUnused(exercise: Exercise): ExerciseUsage {
+        val usage = ExerciseUsage(
+            workoutCount = countWorkoutsUsingExercise(exercise.id),
+            routineCount = countRoutinesUsingExercise(exercise.id)
+        )
+        if (!usage.isInUse) {
+            delete(exercise)
+        }
+        return usage
+    }
 
     @Query("DELETE FROM exercise_categories WHERE exerciseId = :exerciseId")
     suspend fun deleteAllCategoriesForExercise(exerciseId: Int)

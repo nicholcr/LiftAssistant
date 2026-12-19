@@ -2,6 +2,7 @@ package com.example.liftassistant.data.repos
 
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseCategory
+import com.example.liftassistant.data.ExerciseUsage
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.daos.ExerciseDao
 import kotlinx.coroutines.flow.Flow
@@ -41,4 +42,7 @@ class OfflineExerciseRepository(
 
     override suspend fun deleteExercise(exercise: Exercise) =
         exerciseDao.delete(exercise)
+
+    override suspend fun deleteExerciseIfUnused(exercise: Exercise): ExerciseUsage =
+        exerciseDao.deleteIfUnused(exercise)
 }

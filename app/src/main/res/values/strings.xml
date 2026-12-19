@@ -99,4 +99,16 @@
     <string name="delete_category_warning">"%s" is assigned to %d exercise(s). Deleting it will remove it from those exercises. Are you sure?</string>
     <string name="done">Done</string>
     <string name="rename_category">Rename category</string>
+    <string name="ok">OK</string>
+    <string name="list_and">" and "</string>
+    <string name="exercise_in_use_title">Exercise in use</string>
+    <string name="exercise_in_use_message">%1$s can\'t be deleted because it is used in %2$s.</string>
+    <plurals name="workout_count">
+        <item quantity="one">%d workout</item>
+        <item quantity="other">%d workouts</item>
+    </plurals>
+    <plurals name="routine_count">
+        <item quantity="one">%d routine</item>
+        <item quantity="other">%d routines</item>
+    </plurals>
 </resources>
