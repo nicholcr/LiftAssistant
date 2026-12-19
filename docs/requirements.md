@@ -153,11 +153,26 @@ Current behavior:
     warm-up or a typo.
 - Reps are ignored, so 1x100 and 10x100 count the same.
 
-Proposed (needs confirmation, **(Q3)**): compute both from logged sets rather than
-storing them.
-- PR = heaviest weight with reps ≥ 1 across finished workouts.
-- Latest = heaviest working weight in the most recent finished workout with that
-  exercise.
+Decided (2026-12-19):
+- R-WT-2: PR and latest weight only change when a workout is ended, never while typing
+  during a workout. This stops a typo from becoming a PR.
+- R-WT-3: Both are worked out from finished workouts, so editing or deleting a finished
+  workout corrects them.
+  - PR = heaviest set with at least 1 rep in any finished workout. **[Guess]** pending
+    confirmation; whether PR should consider reps is still open **(Q3)**.
+  - Latest = heaviest set in the most recent finished workout with that exercise.
+- R-WT-4: Target status for latest weight. When the exercise's slot has a rep range
+  (for example `3x8-12`), the latest weight is colored by how the last workout went:
+  - **Green**: every set at that weight reached at least the bottom of the range (8).
+  - **Red**: at least one set at that weight fell short of the bottom of the range.
+  - **No color**: no rep target is known (freeform workout, or a scheme with no reps).
+  - A single rep count (`3x5`) is treated as a range of 5 to 5.
+  - The target comes from the set scheme the workout was done with (snapshot, per
+    R-RT-6), not the routine's current scheme.
+  - Shown in the workout screen header and the exercise list.
+  - **[Guess]** "every set at that weight" rather than "any set". AMRAP sets count with
+    their target as the minimum. Open: a third state for hitting the top of the range
+    (time to go heavier) **(Q11)**.
 
 ## 9. Data and platform
 
@@ -172,9 +187,9 @@ storing them.
    Remaining: what happens to a routine that uses it as a fixed slot?
 2. ~~Routine edits vs past workouts~~ Decided: past workouts are never altered (R-RT-6).
    Remaining: does an in-progress workout pick up a routine edit?
-3. **PR and latest weight.** Accept the proposed definitions in section 8? Should PR
-   consider reps (for example a PR per rep count, or estimated 1RM)? Should they be
-   hand-editable at all?
+3. **PR and latest weight.** Partly decided: only updated when a workout ends (R-WT-2).
+   Remaining: confirm the PR/latest definitions in R-WT-3; should PR consider reps (best
+   per rep count, or estimated 1RM)? Should they be hand-editable at all?
 4. ~~Units~~ Decided: lbs only for now, kg maybe later (R-WT-1).
 5. **Target reps.** Should sets be pre-filled with the scheme's target reps (or shown as a
    hint), and should the last weight used be pre-filled?
@@ -187,3 +202,6 @@ storing them.
    text? What should happen to slots when their category is deleted?
 10. **Next features.** Which matter most: per-exercise history/progress, export/backup,
     plate calculator, saved rest timer, workout notes?
+11. **Target status details.** Should every set at the latest weight need to hit the
+    bottom of the range for green, or just one? Should hitting the top of the range on
+    every set show a distinct "go heavier" state?
