@@ -1,11 +1,11 @@
-# Lift Assistant: Requirements (draft)
+# Lift Assistant: Requirements
 
-Status: draft for review, written 2026-12-19 from the code at commit `d92e99b`.
+Status: reviewed with Nick on 2026-12-19. Written from the code at commit `d92e99b`.
 
 This document describes what the app should do. Most of it is taken from what the app
 does today. Anything marked **[Guess]** is an inferred intent that needs confirming.
-Anything marked **[Bug]** is current behavior that looks unintended. Open questions are
-collected at the end and referenced inline as **(Q1)**, **(Q2)**, etc.
+Anything marked **[Bug]** is current behavior that looks unintended. Items marked
+"decided" or "agreed" were confirmed by Nick on 2026-12-19.
 
 ## 1. Purpose and scope
 
@@ -70,7 +70,7 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
 - R-RT-4: Users can view, edit and delete routines. Delete asks for confirmation.
 - R-RT-5: Today the flexible slot label is free text (placeholder: "e.g. Push accessory")
   and only filters when it exactly matches a category name. Proposed replacement in
-  section 5.1 **(Q1)**.
+  section 5.1.
 - **[Bug]** Slots are not returned in their saved order (the query sorts by a string
   literal), so display and workout order can differ from what the user set.
 - R-RT-6 (decided): Editing or deleting a routine never alters finished workouts. A
@@ -87,7 +87,7 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   unresolved flexible slot disappears from an in-progress workout. Fix with R-RT-6 and
   R-RT-7.
 
-### 5.1 Flexible slots and tags (proposed, under review)
+### 5.1 Flexible slots and tags (agreed 2026-12-19)
 
 - Categories are renamed "tags" in the UI.
 - A flexible slot has a name (for example "Upper push") and one or more tags (for
@@ -132,7 +132,7 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   at 0 added weight never count. Replaced by "Mark complete" (P-CARD-5).
 - R-WO-9: Rest timer button: tap to start or cancel, long-press to change the duration
   (default 90 s). At zero the phone vibrates and plays a sound. The timer is the next
-  priority after the refactor (decided); see section 6.3.
+  priority after the refactor; see section 6.3.
 - R-WO-10: End workout asks for confirmation, records the end time, and opens the
   summary.
 - Current gaps:
@@ -202,18 +202,25 @@ Set   Last time    Weight    Reps    Mark complete
   (more than 25 lb from the PR or the reference weight).
 - Not planned: storing the user's own body weight.
 
-### 6.3 Rest timer duration picker (proposed, under review)
+### 6.3 Rest timer (agreed 2026-12-19)
 
 - Long-pressing the timer opens a **radial dial** instead of a list of times (decided).
 - Turning clockwise adds 1 second per tick, counter-clockwise removes it (decided).
   Range 0:01 to 99:59 (decided).
-- **[Guess]** One full turn = 60 seconds (6° per second), like a clock's second hand.
-  A haptic tick every 5 seconds, and a stronger one at each whole minute.
-- **[Guess]** Since 99:59 would take 100 turns, tapping the minutes in the centre
-  readout lets you type the minutes directly; the dial then fine-tunes seconds.
+- One full turn = 60 seconds (6° per second), like a clock's second hand. A haptic tick
+  every 5 seconds, and a stronger one at each whole minute.
+- Tapping the minutes in the centre readout lets you type minutes directly; the dial
+  then fine-tunes seconds.
 - The centre shows the time as `m:ss` and Done / Cancel buttons.
-- Open: remember the last duration, a duration per exercise, auto-start on Mark
-  complete, keep running and alert with the screen off **(Q2)**.
+- R-TM-1: The last chosen duration is remembered across workouts and app restarts.
+- R-TM-2: While running, the timer shows as an ongoing Android notification with a live
+  countdown, like the Android Clock timer, so it can be seen with the app in the
+  background or the screen locked. Tapping it opens the workout. At zero it vibrates and
+  plays a sound even when the app is in the background.
+  - **[Guess]** Notification actions: Cancel and +30 s.
+  - Implementation note: needs the notification permission (Android 13+) and an exact
+    alarm or foreground service so the alert fires on time in the background.
+- Not planned: per-exercise durations, auto-start on Mark complete.
 
 ## 7. History
 
@@ -273,12 +280,5 @@ Decided (2026-12-19):
 
 ## 10. Open questions
 
-Decided on 2026-12-19 and folded in above: exercise delete and archive, routine edits,
-units, PR and latest weight, the exercise card, removing things mid-workout, unique
-names, editing finished workouts, and feature priority.
-
-1. **Flexible slots and tags** (section 5.1). Built-in tags that can't be changed, plus
-   custom ones, and slots that match several tags?
-2. **Timer.** Radial dial decided (section 6.3). Remaining: how fast the dial turns, and
-   whether to remember the duration, set it per exercise, auto-start on Mark complete,
-   and keep running with the screen off.
+None. Everything raised on 2026-12-19 is decided and folded in above. Items still
+marked **[Guess]** are small details to confirm during implementation.
