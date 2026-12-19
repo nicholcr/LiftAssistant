@@ -127,7 +127,7 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
     string-literal sort bug as routines).
   - Multi-step writes are not in transactions, so a crash mid-start can leave partial data.
 
-### 6.1 Exercise card during a workout (proposed, under review)
+### 6.1 Exercise card during a workout (agreed 2026-12-19)
 
 Goal: at a glance, show how the last session went and whether to go up, stay or go down,
 and flag a new PR as soon as a set is done, without letting a typo become a PR.
@@ -136,10 +136,10 @@ and flag a new PR as soon as a set is done, without letting a typo become a PR.
 Bench Press                                     PR 185 lb
 3x8-12      ▲ Increase weight  (155 lb: 12, 12)
 ────────────────────────────────────────────────────────
-Set   Last time    Weight    Reps
-1     135 × 12     [135]     [  ]    [ Mark complete ]
-2     155 × 12     [155]     [  ]    [ Mark complete ]
-3     155 × 12     [155]     [  ]    [ Mark complete ]
+Set   Last time    Weight    Reps    Mark complete
+1     135 × 12     [135]     [  ]        [✓]
+2     155 × 12     [155]     [  ]        [✓]
+3     155 × 12     [155]     [  ]        [✓]
 ```
 
 - P-CARD-1: Each set row shows "Last time": the weight and reps of the same set number
@@ -158,7 +158,7 @@ Set   Last time    Weight    Reps
   - Example: 155×12, 155×10, 155×7 → reference 155, a set below 8 → Decrease.
 - P-CARD-4: Each row's weight is pre-filled with that row's "Last time" weight (or the
   previous row's weight for extra rows), so the weight is usually not typed.
-- P-CARD-5: Each set has a **Mark complete** button (decided). Only completed sets count
+- P-CARD-5: Each set has a ✓ button under a **Mark complete** column heading (decided). Only completed sets count
   for PRs, history and recommendations. This replaces today's "logged when weight and
   reps are above 0".
 - P-CARD-6: When a completed set beats the current PR, the set shows a PR badge right
@@ -202,7 +202,8 @@ Decided (2026-12-19):
   - PR = heaviest set with at least 1 rep in any finished workout. **[Guess]** pending
     confirmation; whether PR should consider reps is still open **(Q3)**.
   - Latest = heaviest set in the most recent finished workout with that exercise.
-- R-WT-4: Target status for latest weight. When the exercise's slot has a rep range
+- R-WT-4: Superseded by section 6.1 (recommendation). Original idea, kept for context:
+  target status for latest weight. When the exercise's slot has a rep range
   (for example `3x8-12`), the latest weight is colored by how the last workout went:
   - **Green**: every set at that weight reached at least the bottom of the range (8).
   - **Red**: at least one set at that weight fell short of the bottom of the range.
@@ -243,6 +244,5 @@ Decided (2026-12-19):
    text? What should happen to slots when their category is deleted?
 10. **Next features.** Which matter most: per-exercise history/progress, export/backup,
     plate calculator, saved rest timer, workout notes?
-11. **Target status details.** Should every set at the latest weight need to hit the
-    bottom of the range for green, or just one? Should hitting the top of the range on
-    every set show a distinct "go heavier" state?
+11. ~~Target status details~~ Decided: replaced by the increase/stay/decrease
+    recommendation in section 6.1.
