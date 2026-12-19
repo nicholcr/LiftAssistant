@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.formatDuration
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.AppViewModelProvider
@@ -319,9 +320,9 @@ private fun formatElapsedTime(totalSeconds: Int): String {
     }
 }
 
-/** "Dec 19, 2026 · 1:05:00" for a finished workout's subtitle. */
+/** "Dec 19, 2026 · 1h 5m" for a finished workout's subtitle. */
 private fun formatFinishedWorkoutTime(workout: Workout): String {
     val date = DateFormat.getDateInstance(DateFormat.MEDIUM).format(workout.date)
     val end = workout.endTime ?: return date
-    return "$date · ${formatElapsedTime(((end.time - workout.date.time) / 1000).toInt())}"
+    return "$date · ${formatDuration(end.time - workout.date.time)}"
 }

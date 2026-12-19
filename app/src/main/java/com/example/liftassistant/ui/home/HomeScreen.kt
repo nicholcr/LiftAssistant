@@ -44,12 +44,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.core.util.TimeUtils.formatDuration
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.formatDuration
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
@@ -273,15 +273,8 @@ private fun StartWorkoutDialog(
     )
 }
 
-private fun formatDuration(durationMillis: Long): String {
-    val totalMinutes = durationMillis / 1000 / 60
-    val hours = totalMinutes / 60
-    val minutes = totalMinutes % 60
-    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
-}
-
 private fun formatDate(date: Date): String {
-    val formatter = SimpleDateFormat("EEE, MMM d YYYY", Locale.getDefault())
+    val formatter = SimpleDateFormat("EEE, MMM d yyyy", Locale.getDefault())
     return formatter.format(date)
 }
 
