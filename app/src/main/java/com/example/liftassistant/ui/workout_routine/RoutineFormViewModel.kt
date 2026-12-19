@@ -18,21 +18,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class EditWorkoutRoutineViewModel(
+/**
+ * Backs both the add and the edit routine screens. With a routine id in the navigation arguments
+ * it loads that routine and saves changes to it; without one it creates a new routine.
+ */
+class RoutineFormViewModel(
     private val workoutRoutineRepository: WorkoutRoutineRepository,
     private val routineSlotRepository: RoutineSlotRepository,
     private val exerciseRepository: ExerciseRepository,
     private val saveRoutineUseCase: SaveRoutine,
-    private val savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     companion object {
         private const val TIMEOUT_MILLIS = 5_000L
     }
 
-    private val routineId: Int = checkNotNull(
-        savedStateHandle[EditWorkoutRoutineDestination.routineIdArg]
-    )
+    private val routineId: Int? = savedStateHandle[EditWorkoutRoutineDestination.routineIdArg]
 
     var formState by mutableStateOf(RoutineFormState())
         private set
@@ -46,12 +48,12 @@ class EditWorkoutRoutineViewModel(
             )
 
     init {
-        viewModelScope.launch {
-            loadRoutine()
+        if (routineId != null) {
+            viewModelScope.launch { loadRoutine(routineId) }
         }
     }
 
-    private suspend fun loadRoutine() {
+    private suspend fun loadRoutine(routineId: Int) {
         val routine = workoutRoutineRepository
             .getWorkoutRoutineStream(routineId)
             .filterNotNull()
@@ -90,70 +92,31 @@ class EditWorkoutRoutineViewModel(
     }
 
     fun updateName(name: String) {
-        formState = formState.copy(
-            name = name,
-            isValid = validateForm(name, formState.slots)
-        )
+        formState = RoutineFormReducer.updateName(formState, name)
     }
 
     fun addSlot() {
-        val newSlot = RoutineSlotFormState(order = formState.slots.size)
-        val updatedSlots = formState.slots + newSlot
-        formState = formState.copy(
-            slots = updatedSlots,
-            isValid = validateForm(formState.name, updatedSlots)
-        )
+        formState = RoutineFormReducer.addSlot(formState)
     }
 
     fun removeSlot(index: Int) {
-        val updatedSlots = formState.slots
-            .toMutableList()
-            .also { it.removeAt(index) }
-            .mapIndexed { i, slot -> slot.copy(order = i) }
-        formState = formState.copy(
-            slots = updatedSlots,
-            isValid = validateForm(formState.name, updatedSlots)
-        )
+        formState = RoutineFormReducer.removeSlot(formState, index)
     }
 
     fun updateSlot(index: Int, updatedSlot: RoutineSlotFormState) {
-        val validatedSlot = updatedSlot.copy(isValid = validateSlot(updatedSlot))
-        val updatedSlots = formState.slots.toMutableList().also {
-            it[index] = validatedSlot
-        }
-        formState = formState.copy(
-            slots = updatedSlots,
-            isValid = validateForm(formState.name, updatedSlots)
-        )
+        formState = RoutineFormReducer.updateSlot(formState, index, updatedSlot)
     }
 
     fun reorderSlots(fromIndex: Int, toIndex: Int) {
-        val updatedSlots = formState.slots.toMutableList().also {
-            val slot = it.removeAt(fromIndex)
-            it.add(toIndex, slot)
-        }.mapIndexed { i, slot -> slot.copy(order = i) }
-        formState = formState.copy(slots = updatedSlots)
-    }
-
-    private fun validateSlot(slot: RoutineSlotFormState): Boolean {
-        if (slot.setScheme.isBlank()) return false
-        return when (slot.slotType) {
-            SlotType.Fixed -> slot.fixedExercise != null
-            SlotType.Flexible -> slot.categoryLabel.isNotBlank()
-        }
-    }
-
-    private fun validateForm(name: String, slots: List<RoutineSlotFormState>): Boolean {
-        if (name.isBlank()) return false
-        return slots.all { validateSlot(it) }
+        formState = RoutineFormReducer.reorderSlots(formState, fromIndex, toIndex)
     }
 
     suspend fun saveRoutine() {
-        if (!validateForm(formState.name, formState.slots)) return
+        if (!formState.isValid) return
         saveRoutineUseCase(
             routineId = routineId,
             name = formState.name,
-            slots = formState.slots.map { it.toRoutineSlot(routineId) }
+            slots = formState.slots.map { it.toRoutineSlot(routineId ?: 0) }
         )
     }
 }

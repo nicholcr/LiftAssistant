@@ -14,8 +14,7 @@ import com.example.liftassistant.ui.workout.PerformWorkoutViewModel
 import com.example.liftassistant.ui.workout.WorkoutSummaryViewModel
 import com.example.liftassistant.ui.workout_routine.WorkoutRoutineListViewModel
 import com.example.liftassistant.ui.workout_routine.WorkoutRoutineViewModel
-import com.example.liftassistant.ui.workout_routine.AddWorkoutRoutineViewModel
-import com.example.liftassistant.ui.workout_routine.EditWorkoutRoutineViewModel
+import com.example.liftassistant.ui.workout_routine.RoutineFormViewModel
 
 object AppViewModelProvider {
     val Factory = viewModelFactory {
@@ -60,13 +59,7 @@ object AppViewModelProvider {
             )
         }
         initializer {
-            AddWorkoutRoutineViewModel(
-                liftAssistantApplication().container.exerciseRepository,
-                liftAssistantApplication().container.saveRoutine
-            )
-        }
-        initializer {
-            EditWorkoutRoutineViewModel(
+            RoutineFormViewModel(
                 liftAssistantApplication().container.workoutRoutineRepository,
                 liftAssistantApplication().container.routineSlotRepository,
                 liftAssistantApplication().container.exerciseRepository,
