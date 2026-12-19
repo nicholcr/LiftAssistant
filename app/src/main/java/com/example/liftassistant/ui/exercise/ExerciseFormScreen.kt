@@ -94,8 +94,7 @@ private fun ExerciseFormScreen(
             onFormStateChange = viewModel::updateFormState,
             onSaveClick = {
                 coroutineScope.launch {
-                    viewModel.saveExercise()
-                    navigateBack()
+                    if (viewModel.saveExercise()) navigateBack()
                 }
             },
             onAddCategory = viewModel::addCategory,

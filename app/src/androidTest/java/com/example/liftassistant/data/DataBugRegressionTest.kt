@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.liftassistant.data.repos.OfflineExerciseRepository
+import com.example.liftassistant.domain.exercise.DeleteExercise
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -42,18 +44,23 @@ class DataBugRegressionTest {
     private suspend fun newRoutine(): Int =
         db.workoutRoutineDao().insert(WorkoutRoutine(name = "Routine")).toInt()
 
+    private fun deleteExercise() = DeleteExercise(
+        OfflineExerciseRepository(db.exerciseDao()),
+        RoomTransactionRunner(db)
+    )
+
     @Test
-    fun deletingUnusedExerciseSucceeds() = runBlocking {
+    fun deletingUnusedExerciseRemovesIt() = runBlocking {
         val exercise = newExercise("Squat")
 
-        val usage = db.exerciseDao().deleteIfUnused(exercise)
+        val outcome = deleteExercise()(exercise)
 
-        assertFalse(usage.isInUse)
+        assertEquals(DeleteExercise.Outcome.DELETED, outcome)
         assertNull(db.exerciseDao().getExerciseWithCategories(exercise.id).first())
     }
 
     @Test
-    fun deletingExerciseUsedInWorkoutAndRoutineIsRefused() = runBlocking {
+    fun deletingExerciseUsedInWorkoutAndRoutineArchivesIt() = runBlocking {
         val exercise = newExercise("Squat")
         val routineId = newRoutine()
         db.routineSlotDao().insert(
@@ -64,10 +71,14 @@ class DataBugRegressionTest {
             WorkoutExercise(workoutId = workoutId, exerciseId = exercise.id, order = 0)
         )
 
-        val usage = db.exerciseDao().deleteIfUnused(exercise)
+        val outcome = deleteExercise()(exercise)
 
-        assertEquals(ExerciseUsage(workoutCount = 1, routineCount = 1), usage)
-        assertNotNull(db.exerciseDao().getExerciseWithCategories(exercise.id).first())
+        assertEquals(DeleteExercise.Outcome.ARCHIVED, outcome)
+        val stored = db.exerciseDao().getExerciseWithCategories(exercise.id).first()?.exercise
+        assertNotNull(stored?.archivedAt)
+        assertNull(stored?.nameKey)
+        assertTrue(db.exerciseDao().getAllExercisesWithCategories().first().isEmpty())
+        assertEquals(1, db.workoutExerciseDao().getExercisesForWorkout(workoutId).first().size)
     }
 
     @Test

@@ -1,8 +1,8 @@
 package com.example.liftassistant.data
 
 /**
- * How many workouts and routines refer to an exercise. An exercise that is still referenced
- * cannot be deleted, because its workout history and routine slots depend on it.
+ * How many workouts and routines refer to an exercise. Deleting an exercise that is still
+ * referenced archives it instead, so its history is kept (R-EX-8).
  */
 data class ExerciseUsage(
     val workoutCount: Int,

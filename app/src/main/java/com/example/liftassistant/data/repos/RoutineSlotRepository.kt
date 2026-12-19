@@ -15,4 +15,5 @@ interface RoutineSlotRepository {
     suspend fun getAllSlotsWithCategoryLabel(categoryLabel: String): List<RoutineSlot>
     /** One-shot read, safe to call inside a transaction. */
     suspend fun findSlotsForRoutine(routineId: Int): List<RoutineSlot>
+    suspend fun findRoutineSlot(id: Int): RoutineSlot?
 }

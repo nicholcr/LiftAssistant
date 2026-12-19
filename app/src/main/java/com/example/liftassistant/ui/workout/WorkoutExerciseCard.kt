@@ -46,6 +46,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.liftassistant.R
 import com.example.liftassistant.data.Exercise
+import com.example.liftassistant.data.ExerciseStats
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
@@ -109,22 +110,14 @@ private fun ExerciseCardHeader(
                     dimensionResource(R.dimen.padding_medium)
                 )
             ) {
-                if (exerciseItem.exercise.prWeight > 0f) {
+                exerciseItem.stats?.let { stats ->
                     Text(
-                        text = stringResource(
-                            R.string.pr_weight_value,
-                            exerciseItem.exercise.prWeight
-                        ),
+                        text = stringResource(R.string.pr_weight_value, stats.prWeight),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                if (exerciseItem.exercise.latestWeight > 0f) {
                     Text(
-                        text = stringResource(
-                            R.string.latest_weight_value,
-                            exerciseItem.exercise.latestWeight
-                        ),
+                        text = stringResource(R.string.latest_weight_value, stats.latestWeight),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -190,6 +183,7 @@ private fun ExerciseCardSetRows(
                 SetRow(
                     setNumber = index + 1,
                     workoutSet = set,
+                    isBodyweight = exerciseItem.exercise.isBodyweight,
                     onUpdateSet = onUpdateSet,
                     onDeleteSet = onDeleteSet
                 )
@@ -202,11 +196,12 @@ private fun ExerciseCardSetRows(
 private fun SetRow(
     setNumber: Int,
     workoutSet: WorkoutSet,
+    isBodyweight: Boolean,
     onUpdateSet: (WorkoutSet) -> Unit,
     onDeleteSet: (WorkoutSet) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isLogged = workoutSet.weight > 0f && workoutSet.reps > 0
+    val isLogged = workoutSet.isFilledIn(isBodyweight)
     var weightText by rememberSaveable(workoutSet.id) {
         mutableStateOf(
             if (workoutSet.weight > 0f) workoutSet.weight.toString() else ""
@@ -358,12 +353,8 @@ private fun WorkoutExerciseCardPreview() {
                     exerciseId = 1,
                     order = 0
                 ),
-                exercise = Exercise(
-                    id = 1,
-                    name = "Bench Press",
-                    prWeight = 185f,
-                    latestWeight = 175f
-                ),
+                exercise = Exercise(id = 1, name = "Bench Press"),
+                stats = ExerciseStats(exerciseId = 1, prWeight = 185f, latestWeight = 175f),
                 sets = listOf(
                     WorkoutSet(
                         id = 1,
@@ -410,12 +401,8 @@ private fun WorkoutExerciseCardEmptyPreview() {
                     exerciseId = 1,
                     order = 0
                 ),
-                exercise = Exercise(
-                    id = 1,
-                    name = "Squat",
-                    prWeight = 225f,
-                    latestWeight = 215f
-                ),
+                exercise = Exercise(id = 1, name = "Squat"),
+                stats = ExerciseStats(exerciseId = 1, prWeight = 225f, latestWeight = 215f),
                 sets = emptyList(),
                 setScheme = "2x5, 1x5+"
             ),

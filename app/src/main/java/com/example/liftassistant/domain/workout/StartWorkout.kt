@@ -74,7 +74,11 @@ class StartWorkout(
     }
 }
 
-/** Inserts one empty set per set in [setScheme] and returns them as stored. */
+/**
+ * Inserts one empty set per set in [setScheme] and returns them as stored. Reps and weight start
+ * empty (R-SS-3); the scheme's rep targets are kept on the set for the recommendation, not shown
+ * as hints (R-WO-12).
+ */
 internal suspend fun insertPlannedSets(
     workoutSetRepository: WorkoutSetRepository,
     workoutExerciseId: Int,
@@ -84,9 +88,11 @@ internal suspend fun insertPlannedSets(
         WorkoutSet(
             workoutExerciseId = workoutExerciseId,
             order = index,
-            reps = planned.reps,
+            reps = 0,
             weight = 0f,
-            isAmrap = planned.isAmrap
+            isAmrap = planned.isAmrap,
+            targetReps = planned.reps,
+            targetRepsMax = planned.repsMax
         )
     }
     if (sets.isEmpty()) return emptyList()

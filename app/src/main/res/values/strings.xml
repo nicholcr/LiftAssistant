@@ -101,8 +101,9 @@
     <string name="rename_category">Rename category</string>
     <string name="ok">OK</string>
     <string name="list_and">" and "</string>
-    <string name="exercise_in_use_title">Exercise in use</string>
-    <string name="exercise_in_use_message">%1$s can\'t be deleted because it is used in %2$s.</string>
+    <string name="delete_used_exercise_confirmation">%1$s is used in %2$s. Deleting it removes it from your exercise list and pickers, but past workouts keep it with their sets. Delete it?</string>
+    <string name="exercise_name_taken">You already have an exercise called %s</string>
+    <string name="no_weight_yet">—</string>
     <plurals name="workout_count">
         <item quantity="one">%d workout</item>
         <item quantity="other">%d workouts</item>

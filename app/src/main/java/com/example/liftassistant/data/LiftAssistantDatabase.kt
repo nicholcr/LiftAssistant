@@ -26,7 +26,7 @@ import com.example.liftassistant.data.daos.WorkoutSetDao
         WorkoutExercise::class,
         WorkoutSet::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(Converters::class)

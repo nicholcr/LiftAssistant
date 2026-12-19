@@ -7,18 +7,34 @@ import com.example.liftassistant.domain.TransactionRunner
 
 /**
  * Creates an exercise (id 0) or updates one, and replaces its category links with
- * [categoryIds], in one transaction. Returns the exercise's id.
+ * [categoryIds], in one transaction. The name is trimmed and must not be blank or match another
+ * active exercise, ignoring case (R-EX-1, R-EX-7).
  */
 class SaveExercise(
     private val exerciseRepository: ExerciseRepository,
     private val transactionRunner: TransactionRunner
 ) {
-    suspend operator fun invoke(exercise: Exercise, categoryIds: List<Int>): Int =
+    sealed interface Result {
+        data class Saved(val id: Int) : Result
+        data object BlankName : Result
+        data class NameTaken(val existingName: String) : Result
+    }
+
+    suspend operator fun invoke(exercise: Exercise, categoryIds: List<Int>): Result =
         transactionRunner.run {
+            if (exercise.name.isBlank()) return@run Result.BlankName
+            val clash = exerciseRepository.findActiveExerciseByName(exercise.name)
+            if (clash != null && clash.id != exercise.id) {
+                return@run Result.NameTaken(clash.name)
+            }
             val id = if (exercise.id == 0) {
                 exerciseRepository.insertExercise(exercise).toInt()
             } else {
-                exerciseRepository.updateExercise(exercise)
+                // Keep fields the form doesn't edit, such as the archive date.
+                val stored = exerciseRepository.findExerciseWithCategories(exercise.id)?.exercise
+                exerciseRepository.updateExercise(
+                    exercise.copy(archivedAt = stored?.archivedAt ?: exercise.archivedAt)
+                )
                 exerciseRepository.deleteAllCategoriesForExercise(exercise.id)
                 exercise.id
             }
@@ -26,6 +42,6 @@ class SaveExercise(
             if (links.isNotEmpty()) {
                 exerciseRepository.insertAllExerciseCategories(links)
             }
-            id
+            Result.Saved(id)
         }
 }

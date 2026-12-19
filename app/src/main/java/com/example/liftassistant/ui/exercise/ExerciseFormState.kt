@@ -8,17 +8,15 @@ data class ExerciseFormState(
     val name: String = "",
     val isBodyweight: Boolean = false,
     val selectedCategories: List<Category> = emptyList(),
-    val prWeight: Float = 0f,
-    val latestWeight: Float = 0f,
-    val isValid: Boolean = false
+    val isValid: Boolean = false,
+    /** Set when saving failed because another exercise already has this name (R-EX-7). */
+    val nameTakenBy: String? = null
 )
 
 fun ExerciseFormState.toExercise(id: Int = 0): Exercise = Exercise(
     id = id,
     name = name.trim(),
-    isBodyweight = isBodyweight,
-    prWeight = prWeight,
-    latestWeight = latestWeight
+    isBodyweight = isBodyweight
 )
 
 fun ExerciseFormState.toExerciseCategoryList(exerciseId: Int): List<ExerciseCategory> =

@@ -37,4 +37,7 @@ interface WorkoutDao {
 
     @Query("SELECT * FROM workouts WHERE endTime IS NULL LIMIT 1")
     suspend fun findInProgressWorkout(): Workout?
+
+    @Query("SELECT * FROM workouts WHERE id = :id")
+    suspend fun findWorkout(id: Int): Workout?
 }

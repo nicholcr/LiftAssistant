@@ -2,6 +2,7 @@ package com.example.liftassistant.data
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.liftassistant.data.repos.OfflineExerciseRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -15,8 +16,7 @@ import org.junit.runner.RunWith
 import java.util.Date
 
 /**
- * Pins down how the DAOs behave today, before the refactor changes them. Several of these
- * (stored PR and latest weight, single-category slots) are expected to change in schema v4;
+ * Pins down how the DAOs behave. Single-category slots are expected to change in schema v5;
  * update the test with the change rather than deleting it.
  */
 @RunWith(AndroidJUnit4::class)
@@ -49,9 +49,21 @@ class DaoTest {
             WorkoutExercise(workoutId = workoutId, exerciseId = exerciseId, order = order)
         ).toInt()
 
-    private suspend fun set(workoutExerciseId: Int, order: Int, reps: Int, weight: Float) {
+    private suspend fun set(
+        workoutExerciseId: Int,
+        order: Int,
+        reps: Int,
+        weight: Float,
+        completed: Boolean = true
+    ) {
         db.workoutSetDao().insert(
-            WorkoutSet(workoutExerciseId = workoutExerciseId, order = order, reps = reps, weight = weight)
+            WorkoutSet(
+                workoutExerciseId = workoutExerciseId,
+                order = order,
+                reps = reps,
+                weight = weight,
+                completedAt = if (completed) Date() else null
+            )
         )
     }
 
@@ -120,22 +132,64 @@ class DaoTest {
         assertEquals(open, db.workoutDao().getInProgressWorkout().first()?.id)
     }
 
+    private suspend fun stats(exerciseId: Int): ExerciseStats? =
+        db.exerciseDao().getAllExerciseStats().first().find { it.exerciseId == exerciseId }
+
     @Test
-    fun prAndLatestWeightQueriesReadHistory() = runTest {
+    fun statsCountOnlyCompletedSetsInFinishedWorkouts() = runTest {
+        val bench = exercise("Bench")
+        val older = workoutExercise(workout(date = 1_000), bench, order = 0)
+        set(older, order = 0, reps = 5, weight = 185f)
+        set(older, order = 1, reps = 0, weight = 225f) // no reps: not counted
+        set(older, order = 2, reps = 5, weight = 205f, completed = false) // not completed
+        val newer = workoutExercise(workout(date = 2_000), bench, order = 0)
+        set(newer, order = 0, reps = 5, weight = 135f)
+        set(newer, order = 1, reps = 5, weight = 155f)
+        val open = workoutExercise(workout(date = 3_000, endTime = null), bench, order = 0)
+        set(open, order = 0, reps = 5, weight = 315f) // workout not finished
+
+        assertEquals(ExerciseStats(bench, prWeight = 185f, latestWeight = 155f), stats(bench))
+    }
+
+    @Test
+    fun latestWeightSkipsWorkoutsWithNothingCompleted() = runTest {
         val bench = exercise("Bench")
         val older = workoutExercise(workout(date = 1_000), bench, order = 0)
         set(older, order = 0, reps = 5, weight = 185f)
         val newer = workoutExercise(workout(date = 2_000), bench, order = 0)
-        set(newer, order = 0, reps = 5, weight = 135f)
-        set(newer, order = 1, reps = 5, weight = 155f)
+        set(newer, order = 0, reps = 5, weight = 135f, completed = false)
 
-        assertEquals(185f, db.exerciseDao().getPrWeightForExercise(bench).first())
-        assertEquals(155f, db.exerciseDao().getLatestWeightForExercise(bench).first())
+        assertEquals(185f, stats(bench)?.latestWeight)
     }
 
     @Test
-    fun prQueryIsNullWithoutHistory() = runTest {
-        assertNull(db.exerciseDao().getPrWeightForExercise(exercise("Squat")).first())
+    fun noStatsWithoutHistory() = runTest {
+        assertNull(stats(exercise("Squat")))
+    }
+
+    @Test
+    fun activeExerciseNamesAreUniqueIgnoringCaseAndSpaces() = runTest {
+        val repo = OfflineExerciseRepository(db.exerciseDao())
+        val id = repo.insertExercise(Exercise(name = " Bench Press ")).toInt()
+        assertEquals("Bench Press", repo.findExerciseWithCategories(id)?.exercise?.name)
+        assertEquals(id, repo.findActiveExerciseByName("bench press")?.id)
+        try {
+            repo.insertExercise(Exercise(name = "BENCH PRESS"))
+            fail("Expected the unique name index to refuse a second Bench Press")
+        } catch (expected: SQLiteConstraintException) {
+        }
+    }
+
+    @Test
+    fun archivingAnExerciseFreesItsName() = runTest {
+        val repo = OfflineExerciseRepository(db.exerciseDao())
+        val id = repo.insertExercise(Exercise(name = "Bench")).toInt()
+        val stored = repo.findExerciseWithCategories(id)!!.exercise
+        repo.updateExercise(stored.copy(archivedAt = Date()))
+
+        assertNull(repo.findActiveExerciseByName("Bench"))
+        repo.insertExercise(Exercise(name = "Bench"))
+        assertEquals(listOf("Bench"), db.exerciseDao().getAllExercisesWithCategories().first().map { it.exercise.name })
     }
 
     @Test
@@ -162,19 +216,6 @@ class DaoTest {
         } catch (expected: SQLiteConstraintException) {
             // The workout history still points at the exercise.
         }
-    }
-
-    @Test
-    fun deleteIfUnusedReportsUsageInsteadOfThrowing() = runTest {
-        val bench = exercise("Bench")
-        workoutExercise(workout(date = 1_000), bench, order = 0)
-        val row = db.exerciseDao().getExerciseWithCategories(bench).first()!!.exercise
-
-        val usage = db.exerciseDao().deleteIfUnused(row)
-
-        assertEquals(1, usage.workoutCount)
-        assertTrue(usage.isInUse)
-        assertEquals(bench, db.exerciseDao().getExerciseWithCategories(bench).first()?.exercise?.id)
     }
 
     @Test

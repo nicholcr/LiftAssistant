@@ -371,9 +371,7 @@ private fun WorkoutSummaryScreenPreview() {
                         ),
                         exercise = Exercise(
                             id = 1,
-                            name = "Bench Press",
-                            prWeight = 185f,
-                            latestWeight = 175f
+                            name = "Bench Press"
                         ),
                         sets = listOf(
                             WorkoutSet(
@@ -409,9 +407,7 @@ private fun WorkoutSummaryScreenPreview() {
                         ),
                         exercise = Exercise(
                             id = 2,
-                            name = "Barbell Row",
-                            prWeight = 155f,
-                            latestWeight = 145f
+                            name = "Barbell Row"
                         ),
                         sets = listOf(
                             WorkoutSet(

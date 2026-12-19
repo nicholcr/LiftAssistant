@@ -75,7 +75,11 @@ fun ExerciseForm(
             label = { Text(stringResource(R.string.exercise_name)) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            isError = formState.name.isBlank() && formState.name != ""
+            isError = (formState.name.isBlank() && formState.name != "") ||
+                formState.nameTakenBy != null,
+            supportingText = formState.nameTakenBy?.let { existing ->
+                { Text(stringResource(R.string.exercise_name_taken, existing)) }
+            }
         )
 
         Row(
