@@ -123,11 +123,9 @@ fun LiftAssistantNavHost(
                 composable(route = HomeDestination.route) {
                     HomeScreen(
                         navigateToStartWorkout = {
-                            android.util.Log.d("LiftAssistant", "Navigating to PerformWorkoutScreen freeform")
                             navController.navigate(PerformWorkoutDestination.route)
                         },
                         navigateToStartWorkoutFromRoutine = { routineId ->
-                            android.util.Log.d("LiftAssistant", "Navigating to PerformWorkoutScreen with routineId=$routineId")
                             navController.navigate(
                                 "${PerformWorkoutDestination.route}?routineId=$routineId"
                             )

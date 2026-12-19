@@ -72,7 +72,6 @@ class PerformWorkoutViewModel(
 
     init {
         viewModelScope.launch {
-            android.util.Log.d("LiftAssistant", "PerformWorkoutViewModel init: workoutId=$workoutId, routineId=$routineId")
             when {
                 workoutId != null -> loadExistingWorkout(workoutId)
                 else -> createNewWorkout(routineId)
@@ -164,22 +163,17 @@ class PerformWorkoutViewModel(
                 .first()
 
             slots.forEachIndexed { index, slot ->
-                android.util.Log.d("LiftAssistant", "Processing slot id=${slot.id}, fixedExerciseId=${slot.fixedExerciseId}, categoryLabel=${slot.categoryLabel}")
                 when {
                     slot.fixedExerciseId != null -> {
-                        android.util.Log.d("LiftAssistant", "Slot id=${slot.id}, fixedExerciseId=${slot.fixedExerciseId}, routineId=${slot.routineId}")
                         val workoutExercise = WorkoutExercise(
                             workoutId = newWorkoutId.toInt(),
                             exerciseId = slot.fixedExerciseId,
                             order = index,
                             routineSlotId = slot.id
                         )
-                        android.util.Log.d("LiftAssistant", "Inserting WorkoutExercise: workoutId=${newWorkoutId.toInt()}, exerciseId=${slot.fixedExerciseId}")
                         val weId = workoutExerciseRepository
                             .insertWorkoutExercise(workoutExercise)
-                        android.util.Log.d("LiftAssistant", "Inserted placeholder WorkoutExercise with id=$weId for slot ${slot.id}")
                         val sets = prePopulateSets(slot, weId.toInt())
-                        android.util.Log.d("LiftAssistant", "Sets pre-populated: ${sets.size}")
                         val exerciseWithCategories = exerciseRepository
                             .getExerciseWithCategoriesStream(slot.fixedExerciseId)
                             .filterNotNull()
@@ -195,7 +189,6 @@ class PerformWorkoutViewModel(
                         )
                     }
                     slot.categoryLabel != null -> {
-                        android.util.Log.d("LiftAssistant", "Creating placeholder for flexible slot id=${slot.id}, categoryLabel=${slot.categoryLabel}")
                         val workoutExercise = WorkoutExercise(
                             workoutId = newWorkoutId.toInt(),
                             exerciseId = null,
@@ -203,7 +196,6 @@ class PerformWorkoutViewModel(
                             routineSlotId = slot.id
                         )
                         val weId = workoutExerciseRepository.insertWorkoutExercise(workoutExercise)
-                        android.util.Log.d("LiftAssistant", "Placeholder inserted with id=$weId")
                         val filteredExercises = availableExercises.filter { ewc ->
                             ewc.categories.any { it.name == slot.categoryLabel }
                         }
@@ -215,11 +207,9 @@ class PerformWorkoutViewModel(
                                 order = index
                             )
                         )
-                        android.util.Log.d("LiftAssistant", "UnresolvedSlotItem added with workoutExerciseId=${weId.toInt()}")
                     }
-                    else -> {
-                        android.util.Log.d("LiftAssistant", "Slot ${slot.id} has both null - skipping")
-                    }
+                    // A slot with neither an exercise nor a category has nothing to show.
+                    else -> Unit
                 }
             }
         }
