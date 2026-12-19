@@ -36,8 +36,11 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   It is created with no categories and not bodyweight.
 - R-EX-7: Exercise names are not required to be unique today. **[Guess]** they should be
   unique, case-insensitive **(Q8)**.
-- **[Bug]** Deleting an exercise that is used in any workout or routine crashes the app
-  (database restrict rule, no handling). Intended behavior is open **(Q1)**.
+- R-EX-8 (decided): Deleting an exercise always shows a confirmation dialog. If the user
+  confirms, the exercise is removed from the exercise list and pickers, but its history is
+  archived: past workouts still show it with their sets. Today this crashes the app when the
+  exercise has been used (database restrict rule, no handling). Still open: what happens to
+  routines that use it as a fixed slot **(Q1)**.
 - **[Bug]** The edit form lets the user type PR and latest weight by hand, and the workout
   screen overwrites them. Whether these should be editable at all depends on **(Q3)**.
 
@@ -69,9 +72,12 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   category picker, not free text **(Q9)**.
 - **[Bug]** Slots are not returned in their saved order (the query sorts by a string
   literal), so display and workout order can differ from what the user set.
+- R-RT-6 (decided): Editing or deleting a routine never alters past workouts. A workout
+  keeps the exercises and set schemes it was done with.
 - **[Bug]** Saving a routine edit deletes and recreates every slot. Past and in-progress
   workouts lose their link to the slot, so they lose the set scheme shown and an
-  unresolved flexible slot disappears from an in-progress workout **(Q2)**.
+  unresolved flexible slot disappears from an in-progress workout. Fix with R-RT-6.
+  Still open: whether an in-progress workout picks up the edit **(Q2)**.
 
 ### 5.1 Set scheme format
 
@@ -128,14 +134,17 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
 - R-HI-2: Tapping a workout opens a read-only summary: date, duration, and each exercise
   with its sets (weight in lbs, reps, "—" when empty).
 - R-HI-3: A finished workout can be deleted, with confirmation.
-- R-HI-4: Finished workouts can't be edited today **(Q7)**.
+- R-HI-4 (decided): Finished workouts are editable: sets, exercises and set values.
+  Today they are read-only. Editing must update PR and latest weight (section 8).
+  Still open: whether name, date and time are editable too **(Q7)**.
 - No per-exercise history view exists. The data and queries partly exist.
   **[Guess]** a per-exercise history screen is wanted next **(Q10)**.
 
 ## 8. Weights, PR and latest weight
 
 Current behavior:
-- All weights are shown in **lbs**. There is no unit setting **(Q4)**.
+- R-WT-1 (decided): All weights are in **lbs**. A kg setting may come later, so unit
+  handling should be kept in one place to make that easy.
 - PR and latest weight are stored on the exercise and updated while editing a set during
   a workout:
   - PR = highest weight in this workout's sets for that exercise, if higher than the
@@ -159,23 +168,20 @@ storing them.
 
 ## 10. Open questions
 
-1. **Deleting an exercise with history.** Block the delete with a message, archive it
-   (hide from pickers, keep in history), or delete it and its history? What if a routine
-   uses it as a fixed slot?
-2. **Routine edits vs past workouts.** Should a finished workout keep the set scheme it
-   was done with (snapshot), or always show the routine's current version? What happens
-   to an in-progress workout when its routine is edited or deleted?
+1. ~~Deleting an exercise with history~~ Decided: confirm, then archive (R-EX-8).
+   Remaining: what happens to a routine that uses it as a fixed slot?
+2. ~~Routine edits vs past workouts~~ Decided: past workouts are never altered (R-RT-6).
+   Remaining: does an in-progress workout pick up a routine edit?
 3. **PR and latest weight.** Accept the proposed definitions in section 8? Should PR
    consider reps (for example a PR per rep count, or estimated 1RM)? Should they be
    hand-editable at all?
-4. **Units.** Pounds only, or a lb/kg setting? If both, per app or per exercise, and
-   should stored values convert?
+4. ~~Units~~ Decided: lbs only for now, kg maybe later (R-WT-1).
 5. **Target reps.** Should sets be pre-filled with the scheme's target reps (or shown as a
    hint), and should the last weight used be pre-filled?
 6. **Removing things mid-workout.** Should users be able to remove an exercise, skip a
    flexible slot, and discard an entire workout?
-7. **Editing finished workouts.** Can users fix sets, add a missed exercise, rename, or
-   change date/time on a finished workout? If so, PR/latest must recalculate.
+7. ~~Editing finished workouts~~ Decided: editable (R-HI-4). Remaining: name, date
+   and time too?
 8. **Exercise name uniqueness.** Should duplicate names be blocked?
 9. **Flexible slot label.** Make it a category picker (link to the category), or keep free
    text? What should happen to slots when their category is deleted?
