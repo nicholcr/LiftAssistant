@@ -33,4 +33,7 @@ class OfflineRoutineSlotRepository(
 
     override suspend fun getAllSlotsWithCategoryLabel(categoryLabel: String): List<RoutineSlot> =
         routineSlotDao.getAllSlotsWithCategoryLabel(categoryLabel)
+
+    override suspend fun findSlotsForRoutine(routineId: Int): List<RoutineSlot> =
+        routineSlotDao.findSlotsForRoutine(routineId)
 }

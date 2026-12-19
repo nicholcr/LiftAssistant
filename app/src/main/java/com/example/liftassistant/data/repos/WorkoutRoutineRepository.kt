@@ -9,4 +9,6 @@ interface WorkoutRoutineRepository {
     suspend fun insertWorkoutRoutine(workoutRoutine: WorkoutRoutine): Long
     suspend fun deleteWorkoutRoutine(workoutRoutine: WorkoutRoutine)
     suspend fun updateWorkoutRoutine(workoutRoutine: WorkoutRoutine)
+    /** One-shot read, safe to call inside a transaction. */
+    suspend fun findWorkoutRoutine(id: Int): WorkoutRoutine?
 }

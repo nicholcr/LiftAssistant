@@ -13,4 +13,6 @@ interface WorkoutRepository {
     suspend fun deleteWorkout(workout: Workout)
     suspend fun updateWorkout(workout: Workout)
     suspend fun setEndTime(workoutId: Int, endTime: Date)
+    /** One-shot read, safe to call inside a transaction. */
+    suspend fun findInProgressWorkout(): Workout?
 }

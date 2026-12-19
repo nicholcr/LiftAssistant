@@ -13,4 +13,6 @@ interface RoutineSlotRepository {
     suspend fun deleteAllSlotsForRoutine(routineId: Int)
     suspend fun syncSlotsForRoutine(routineId: Int, routineSlots: List<RoutineSlot>)
     suspend fun getAllSlotsWithCategoryLabel(categoryLabel: String): List<RoutineSlot>
+    /** One-shot read, safe to call inside a transaction. */
+    suspend fun findSlotsForRoutine(routineId: Int): List<RoutineSlot>
 }

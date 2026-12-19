@@ -7,11 +7,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.Category
-import com.example.liftassistant.data.Exercise
-import com.example.liftassistant.data.ExerciseCategory
 import com.example.liftassistant.data.repos.CategoryRepository
 import com.example.liftassistant.data.repos.ExerciseRepository
-import com.example.liftassistant.data.repos.RoutineSlotRepository
+import com.example.liftassistant.domain.exercise.RenameCategory
+import com.example.liftassistant.domain.exercise.SaveExercise
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -22,7 +21,8 @@ import kotlinx.coroutines.launch
 class EditExerciseViewModel(
     private val exerciseRepository: ExerciseRepository,
     private val categoryRepository: CategoryRepository,
-    private val routineSlotRepository: RoutineSlotRepository,
+    private val saveExerciseUseCase: SaveExercise,
+    private val renameCategoryUseCase: RenameCategory,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -72,12 +72,10 @@ class EditExerciseViewModel(
 
     suspend fun saveExercise() {
         if (!validateInput(formState)) return
-        exerciseRepository.updateExercise(formState.toExercise(id = exerciseId))
-        exerciseRepository.deleteAllCategoriesForExercise(exerciseId)
-        val categories = formState.toExerciseCategoryList(exerciseId)
-        if (categories.isNotEmpty()) {
-            exerciseRepository.insertAllExerciseCategories(categories)
-        }
+        saveExerciseUseCase(
+            formState.toExercise(id = exerciseId),
+            formState.selectedCategories.map { it.id }
+        )
     }
 
     suspend fun addCategory(name: String) {
@@ -95,22 +93,12 @@ class EditExerciseViewModel(
     }
 
     suspend fun renameCategory(category: Category, newName: String) {
-        if (newName.isBlank()) return
-        val updatedCategory = category.copy(name = newName.trim())
-        categoryRepository.updateCategory(updatedCategory)
-        updateRoutineSlotsForRename(category.name, newName.trim())
+        val renamed = renameCategoryUseCase(category, newName) ?: return
         formState = formState.copy(
             selectedCategories = formState.selectedCategories.map {
-                if (it.id == category.id) updatedCategory else it
+                if (it.id == category.id) renamed else it
             }
         )
-    }
-
-    private suspend fun updateRoutineSlotsForRename(oldName: String, newName: String) {
-        val slots = routineSlotRepository.getAllSlotsWithCategoryLabel(oldName)
-        slots.forEach { slot ->
-            routineSlotRepository.updateRoutineSlot(slot.copy(categoryLabel = newName))
-        }
     }
 
     suspend fun getExerciseCountForCategory(categoryId: Int): Int =

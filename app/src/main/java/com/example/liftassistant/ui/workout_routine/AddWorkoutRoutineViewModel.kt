@@ -8,10 +8,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.RoutineSlot
-import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.repos.ExerciseRepository
-import com.example.liftassistant.data.repos.RoutineSlotRepository
-import com.example.liftassistant.data.repos.WorkoutRoutineRepository
+import com.example.liftassistant.domain.routine.SaveRoutine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -47,9 +45,8 @@ fun RoutineSlotFormState.toRoutineSlot(routineId: Int): RoutineSlot = RoutineSlo
 )
 
 class AddWorkoutRoutineViewModel(
-    private val workoutRoutineRepository: WorkoutRoutineRepository,
-    private val routineSlotRepository: RoutineSlotRepository,
-    private val exerciseRepository: ExerciseRepository
+    private val exerciseRepository: ExerciseRepository,
+    private val saveRoutineUseCase: SaveRoutine
 ) : ViewModel() {
 
     companion object {
@@ -128,14 +125,10 @@ class AddWorkoutRoutineViewModel(
 
     suspend fun saveRoutine() {
         if (!validateForm(formState.name, formState.slots)) return
-        val routineId = workoutRoutineRepository.insertWorkoutRoutine(
-            WorkoutRoutine(name = formState.name.trim())
+        saveRoutineUseCase(
+            routineId = null,
+            name = formState.name,
+            slots = formState.slots.map { it.toRoutineSlot(0) }
         )
-        val slots = formState.slots.map { slot ->
-            slot.toRoutineSlot(routineId.toInt())
-        }
-        if (slots.isNotEmpty()) {
-            routineSlotRepository.insertAllRoutineSlots(slots)
-        }
     }
 }
