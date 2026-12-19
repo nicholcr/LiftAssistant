@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.RoutineSlot
+import com.example.liftassistant.data.SetScheme
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutSet
@@ -38,7 +39,9 @@ data class WorkoutExerciseItem(
 data class UnresolvedSlotItem(
     val routineSlot: RoutineSlot,
     val availableExercises: List<ExerciseWithCategories>,
-    val workoutExerciseId: Int = 0
+    val workoutExerciseId: Int = 0,
+    /** The placeholder WorkoutExercise's order, i.e. where this slot sits in the workout. */
+    val order: Int = routineSlot.order
 )
 
 data class PerformWorkoutUiState(
@@ -106,7 +109,8 @@ class PerformWorkoutViewModel(
                             routineSlot = slot,
                             availableExercises = filteredExercises
                                 .ifEmpty { availableExercises },
-                            workoutExerciseId = workoutExercise.id
+                            workoutExerciseId = workoutExercise.id,
+                            order = workoutExercise.order
                         )
                     )
                 }
@@ -207,7 +211,8 @@ class PerformWorkoutViewModel(
                             UnresolvedSlotItem(
                                 routineSlot = slot,
                                 availableExercises = filteredExercises.ifEmpty { availableExercises },
-                                workoutExerciseId = weId.toInt()
+                                workoutExerciseId = weId.toInt(),
+                                order = index
                             )
                         )
                         android.util.Log.d("LiftAssistant", "UnresolvedSlotItem added with workoutExerciseId=${weId.toInt()}")
@@ -270,32 +275,16 @@ class PerformWorkoutViewModel(
         return sets
     }
 
-    private fun parseSetScheme(scheme: String, workoutExerciseId: Int): List<WorkoutSet> {
-        val sets = mutableListOf<WorkoutSet>()
-        var order = 0
-        scheme.split(",").map { it.trim() }.forEach { part ->
-            val amrap = part.endsWith("+")
-            val cleanPart = part.removeSuffix("+").trim()
-            val xIndex = cleanPart.indexOf('x', ignoreCase = true)
-            if (xIndex != -1) {
-                val count = cleanPart.substring(0, xIndex).trim().toIntOrNull() ?: 1
-                val repsStr = cleanPart.substring(xIndex + 1).trim()
-                val reps = repsStr.split("-").first().trim().toIntOrNull() ?: 0
-                repeat(count) {
-                    sets.add(
-                        WorkoutSet(
-                            workoutExerciseId = workoutExerciseId,
-                            order = order++,
-                            reps = 0,
-                            weight = 0f,
-                            isAmrap = amrap
-                        )
-                    )
-                }
-            }
+    private fun parseSetScheme(scheme: String, workoutExerciseId: Int): List<WorkoutSet> =
+        SetScheme.parse(scheme).mapIndexed { index, planned ->
+            WorkoutSet(
+                workoutExerciseId = workoutExerciseId,
+                order = index,
+                reps = planned.reps,
+                weight = 0f,
+                isAmrap = planned.isAmrap
+            )
         }
-        return sets
-    }
 
     private fun generateWorkoutName(routineName: String? = null): String {
         val timeOfDay = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -310,7 +299,11 @@ class PerformWorkoutViewModel(
     fun addExercise(exerciseWithCategories: ExerciseWithCategories) {
         viewModelScope.launch {
             val workoutId = _uiState.value.workout?.id ?: return@launch
-            val order = _uiState.value.exerciseItems.size
+            val state = _uiState.value
+            val order = WorkoutOrdering.nextOrder(
+                state.exerciseItems.map { it.workoutExercise.order } +
+                    state.unresolvedSlots.map { it.order }
+            )
             val workoutExercise = WorkoutExercise(
                 workoutId = workoutId,
                 exerciseId = exerciseWithCategories.exercise.id,
@@ -415,14 +408,15 @@ class PerformWorkoutViewModel(
         if (fromIndex < 0 || fromIndex >= currentItems.size ||
             toIndex < 0 || toIndex >= currentItems.size) return
 
-        val mutableItems = currentItems.toMutableList()
-        val item = mutableItems.removeAt(fromIndex)
-        mutableItems.add(toIndex, item)
-        val reorderedItems = mutableItems.mapIndexed { index, exerciseItem ->
-            exerciseItem.copy(
-                workoutExercise = exerciseItem.workoutExercise.copy(order = index)
-            )
-        }
+        val reorderedItems = WorkoutOrdering.move(
+            items = currentItems,
+            fromIndex = fromIndex,
+            toIndex = toIndex,
+            orderOf = { it.workoutExercise.order },
+            withOrder = { item, order ->
+                item.copy(workoutExercise = item.workoutExercise.copy(order = order))
+            }
+        )
         _uiState.update { it.copy(exerciseItems = reorderedItems) }
         viewModelScope.launch {
             reorderedItems.forEach { exerciseItem ->
@@ -464,7 +458,7 @@ class PerformWorkoutViewModel(
                     id = unresolvedSlot.workoutExerciseId,
                     workoutId = workoutId,
                     exerciseId = exerciseWithCategories.exercise.id,
-                    order = unresolvedSlot.routineSlot.order,
+                    order = unresolvedSlot.order,
                     routineSlotId = unresolvedSlot.routineSlot.id
                 ),
                 exercise = exerciseWithCategories.exercise,
@@ -474,7 +468,9 @@ class PerformWorkoutViewModel(
             )
             _uiState.update { state ->
                 state.copy(
-                    exerciseItems = state.exerciseItems + newItem,
+                    exerciseItems = WorkoutOrdering.insertByOrder(
+                        state.exerciseItems, newItem
+                    ) { it.workoutExercise.order },
                     unresolvedSlots = state.unresolvedSlots - unresolvedSlot
                 )
             }

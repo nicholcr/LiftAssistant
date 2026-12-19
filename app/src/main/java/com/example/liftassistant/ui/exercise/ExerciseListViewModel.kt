@@ -4,11 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
+import com.example.liftassistant.data.ExerciseUsage
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.repos.CategoryRepository
 import com.example.liftassistant.data.repos.ExerciseRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -36,11 +39,28 @@ class ExerciseListViewModel(
         initialValue = ExerciseListUiState()
     )
 
+    private val _blockedDeletion = MutableStateFlow<BlockedExerciseDeletion?>(null)
+
+    /** Set when a delete was refused because the exercise is still in use. */
+    val blockedDeletion: StateFlow<BlockedExerciseDeletion?> = _blockedDeletion.asStateFlow()
+
     fun deleteExercise(exercise: Exercise) =
         viewModelScope.launch {
-            exerciseRepository.deleteExercise(exercise)
+            val usage = exerciseRepository.deleteExerciseIfUnused(exercise)
+            if (usage.isInUse) {
+                _blockedDeletion.value = BlockedExerciseDeletion(exercise.name, usage)
+            }
         }
+
+    fun dismissBlockedDeletion() {
+        _blockedDeletion.value = null
+    }
 }
+
+data class BlockedExerciseDeletion(
+    val exerciseName: String,
+    val usage: ExerciseUsage
+)
 
 data class ExerciseListUiState(
     val exerciseList: List<ExerciseWithCategories> = emptyList(),

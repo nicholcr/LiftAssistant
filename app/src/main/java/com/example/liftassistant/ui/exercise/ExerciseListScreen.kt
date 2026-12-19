@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -80,6 +81,7 @@ fun ExerciseListScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiState by viewModel.uiState.collectAsState()
+    val blockedDeletion by viewModel.blockedDeletion.collectAsState()
     var expandedExerciseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
     var exerciseToDelete by remember { mutableStateOf<ExerciseWithCategories?>(null) }
@@ -136,6 +138,48 @@ fun ExerciseListScreen(
             onDismiss = { exerciseToDelete = null }
         )
     }
+
+    blockedDeletion?.let { blocked ->
+        ExerciseInUseDialog(
+            blocked = blocked,
+            onDismiss = viewModel::dismissBlockedDeletion
+        )
+    }
+}
+
+@Composable
+private fun ExerciseInUseDialog(
+    blocked: BlockedExerciseDeletion,
+    onDismiss: () -> Unit
+) {
+    val usage = blocked.usage
+    val resources = LocalContext.current.resources
+    val parts = buildList {
+        if (usage.workoutCount > 0) {
+            add(resources.getQuantityString(R.plurals.workout_count, usage.workoutCount, usage.workoutCount))
+        }
+        if (usage.routineCount > 0) {
+            add(resources.getQuantityString(R.plurals.routine_count, usage.routineCount, usage.routineCount))
+        }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.exercise_in_use_title)) },
+        text = {
+            Text(
+                stringResource(
+                    R.string.exercise_in_use_message,
+                    blocked.exerciseName,
+                    parts.joinToString(stringResource(R.string.list_and))
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.ok))
+            }
+        }
+    )
 }
 
 @Composable

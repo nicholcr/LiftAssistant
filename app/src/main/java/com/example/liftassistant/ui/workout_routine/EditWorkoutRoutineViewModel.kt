@@ -156,12 +156,11 @@ class EditWorkoutRoutineViewModel(
                 name = formState.name.trim()
             )
         )
-        routineSlotRepository.deleteAllSlotsForRoutine(routineId)
         val slots = formState.slots.map { slot ->
             slot.toRoutineSlot(routineId)
         }
-        if (slots.isNotEmpty()) {
-            routineSlotRepository.insertAllRoutineSlots(slots)
-        }
+        // Update slots in place rather than deleting and reinserting them, so workouts that
+        // were started from this routine keep pointing at the same slots.
+        routineSlotRepository.syncSlotsForRoutine(routineId, slots)
     }
 }
