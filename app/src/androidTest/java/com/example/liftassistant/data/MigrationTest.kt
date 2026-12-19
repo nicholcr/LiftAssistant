@@ -34,7 +34,7 @@ class MigrationTest {
             execSQL("INSERT INTO routine_slots (id, routineId, `order`, setScheme, fixedExerciseId, categoryLabel, note) VALUES (2, 1, 1, '3x8-12', NULL, 'Push', 'any press')")
             execSQL("INSERT INTO workouts (id, name, date, endTime, routineUsedId) VALUES (1, 'Upper', 1000, 4600000, 1)")
             execSQL("INSERT INTO workout_exercises (id, workoutId, exerciseId, `order`, routineSlotId) VALUES (1, 1, 1, 0, 1)")
-            execSQL("INSERT INTO workout_exercises (id, workoutId, exerciseId, `order`, routineSlotId) VALUES (2, 1, NULL, 1, 2)")
+            execSQL("INSERT INTO workout_exercises (id, workoutId, exerciseId, `order`, routineSlotId) VALUES (2, 1, 1, 1, 2)")
             execSQL("INSERT INTO workout_sets (id, workoutExerciseId, `order`, reps, weight, isAmrap) VALUES (1, 1, 0, 5, 185.0, 0)")
             close()
         }
@@ -47,7 +47,8 @@ class MigrationTest {
             assertEquals(1, c.getInt(0))
             assertEquals(1, c.getInt(1))
             c.moveToNext()
-            assertEquals(true, c.isNull(0))
+            // Version 1 required an exercise; placeholders (null) only exist from version 2.
+            assertEquals(1, c.getInt(0))
             assertEquals(2, c.getInt(1))
         }
         db.query("SELECT reps, weight FROM workout_sets WHERE workoutExerciseId = 1").use { c ->

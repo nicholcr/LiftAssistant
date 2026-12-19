@@ -55,6 +55,13 @@ ksp {
 }
 
 dependencies {
+    // room-testing's schema loader needs kotlinx-serialization 1.8.1, but navigation-compose
+    // pulls in 1.7.3 and the test classpath follows the app's versions. Without this,
+    // MigrationTestHelper crashes with AbstractMethodError (typeParametersSerializers).
+    constraints {
+        implementation(libs.kotlinx.serialization.core)
+    }
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
