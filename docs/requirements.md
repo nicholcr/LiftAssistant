@@ -28,21 +28,22 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   zero or more categories.
 - R-EX-2: The exercise list is sorted by name and can be filtered by one category at a time.
 - R-EX-3: Each exercise shows its PR weight, latest weight, bodyweight flag and categories.
-  See section 8 for how PR and latest weight are defined **(Q3)**.
-- R-EX-4: For bodyweight exercises, weight means added load. Positive shows "BW + x",
-  negative shows "BW − x" (assisted), zero shows "Bodyweight".
+  See section 8 for how PR and latest weight are defined.
+- R-EX-4: For bodyweight exercises, weight means load relative to bodyweight. Positive
+  shows "BW + x" (added), negative shows "BW − x" (assisted, such as a band on pull-ups),
+  zero shows "BW". See section 6.2.
 - R-EX-5: Users can add, edit and delete exercises. Delete asks for confirmation.
 - R-EX-6: Users can create a new exercise by name from inside a workout ("Create and add").
   It is created with no categories and not bodyweight.
-- R-EX-7: Exercise names are not required to be unique today. **[Guess]** they should be
-  unique, case-insensitive **(Q8)**.
+- R-EX-7 (decided): Exercise names must be unique, ignoring case and surrounding spaces
+  ("Bench Press" and "bench press " clash). Only exact matches are blocked: "Barbell
+  Bench Press" and "Dumbbell Bench Press" are both allowed.
 - R-EX-8 (decided): Deleting an exercise always shows a confirmation dialog. If the user
   confirms, the exercise is removed from the exercise list and pickers, but its history is
   archived: past workouts still show it with their sets. Today this crashes the app when the
-  exercise has been used (database restrict rule, no handling). Still open: what happens to
-  routines that use it as a fixed slot **(Q1)**.
-- **[Bug]** The edit form lets the user type PR and latest weight by hand, and the workout
-  screen overwrites them. Whether these should be editable at all depends on **(Q3)**.
+  exercise has been used (database restrict rule, no handling). Routines: see R-RT-8.
+- R-EX-9: PR and latest weight are not editable by hand; they are computed (section 8).
+  Today the edit form lets the user type them, and the workout screen overwrites them.
 
 ## 4. Categories
 
@@ -54,7 +55,7 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   removes it from those exercises.
 - R-CAT-4: Renaming a category also renames matching flexible routine slots (see 5).
 - Note: deleting a category does not update flexible routine slots that use its name.
-  Those slots then show every exercise when resolved **(Q9)**.
+  Those slots then show every exercise when resolved. Replaced by section 5.1.
 
 ## 5. Routines
 
@@ -67,19 +68,37 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
     exercises are offered.
 - R-RT-3: Slots can be added, removed and reordered by drag.
 - R-RT-4: Users can view, edit and delete routines. Delete asks for confirmation.
-- R-RT-5: The flexible slot label is free text (placeholder: "e.g. Push accessory"), but it
-  only filters when it exactly matches a category name. **[Guess]** it should be a
-  category picker, not free text **(Q9)**.
+- R-RT-5: Today the flexible slot label is free text (placeholder: "e.g. Push accessory")
+  and only filters when it exactly matches a category name. Proposed replacement in
+  section 5.1 **(Q1)**.
 - **[Bug]** Slots are not returned in their saved order (the query sorts by a string
   literal), so display and workout order can differ from what the user set.
-- R-RT-6 (decided): Editing or deleting a routine never alters past workouts. A workout
-  keeps the exercises and set schemes it was done with.
+- R-RT-6 (decided): Editing or deleting a routine never alters finished workouts. A
+  finished workout keeps the exercises and set schemes it was done with.
+- R-RT-7 (decided): Editing a routine during a workout updates the in-progress workout.
+  Added slots appear, removed slots disappear, and changed set schemes and notes update.
+  Sets already marked complete are never changed or removed. **[Guess]** a removed slot
+  that has completed sets stays in the workout as a plain exercise.
+- R-RT-8 (decided): If a deleted exercise is used as a fixed slot, the delete dialog says
+  how many routines use it. On confirm, those slots become flexible slots with the
+  exercise's categories.
 - **[Bug]** Saving a routine edit deletes and recreates every slot. Past and in-progress
   workouts lose their link to the slot, so they lose the set scheme shown and an
-  unresolved flexible slot disappears from an in-progress workout. Fix with R-RT-6.
-  Still open: whether an in-progress workout picks up the edit **(Q2)**.
+  unresolved flexible slot disappears from an in-progress workout. Fix with R-RT-6 and
+  R-RT-7.
 
-### 5.1 Set scheme format
+### 5.1 Flexible slots and tags (proposed, under review)
+
+- Categories are renamed "tags" in the UI.
+- A flexible slot has a name (for example "Upper push") and one or more tags (for
+  example Push, Chest, Shoulders, Triceps). The picker shows exercises with any of
+  those tags. If none match, it shows all exercises.
+- Built-in tags (the 17 defaults) can't be renamed or deleted, so slots that use them never
+  break. Users can still add their own tags (for example "Machine"); deleting one used by
+  a slot asks for a replacement tag.
+- Tags are picked from a list wherever they are assigned, never typed free-form.
+
+### 5.2 Set scheme format
 
 - R-SS-1: A set scheme is a comma-separated list of groups. Each group is
   `<sets>x<reps>`, optionally followed by `+` to mark those sets as AMRAP
@@ -90,8 +109,8 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   in the scheme. AMRAP sets show a `+` after the set number.
 - R-SS-4: The scheme text is shown under the exercise name during the workout.
 - Current gaps:
-  - The target reps are parsed but discarded. Sets start with 0 reps and no target is
-    shown per set **(Q5)**.
+  - The target reps are parsed but discarded. They are needed for the recommendation
+    (section 6.1), but are not shown as hints in set rows (R-WO-12).
   - Invalid text is accepted. A group with no `x` is silently ignored, and a bad set
     count becomes 1. **[Guess]** the form should validate the scheme and show an error.
   - No target weight, percentage, RPE or rest per slot. **[Guess]** not needed yet.
@@ -109,16 +128,18 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   exercises by drag.
 - R-WO-7: Each set has weight (decimal) and reps (whole number). Values save when the
   field loses focus. Sets can be added and deleted.
-- R-WO-8: A set counts as "logged" (check mark) when weight > 0 and reps > 0.
-  **[Bug]** Bodyweight sets at 0 added weight can never show as logged.
+- R-WO-8: Today a set counts as "logged" when weight > 0 and reps > 0, so bodyweight sets
+  at 0 added weight never count. Replaced by "Mark complete" (P-CARD-5).
 - R-WO-9: Rest timer button: tap to start or cancel, long-press to change the duration
-  (default 90 s). At zero the phone vibrates and plays a sound. The duration is not
-  saved between workouts **[Guess]** it should be.
+  (default 90 s). At zero the phone vibrates and plays a sound. The timer is the next
+  priority after the refactor (decided); improvements are under discussion **(Q2)**.
 - R-WO-10: End workout asks for confirmation, records the end time, and opens the
   summary.
 - Current gaps:
-  - No way to remove an exercise from a workout, skip a flexible slot, or discard a
-    whole in-progress workout (a "Discard workout" string exists but is unused) **(Q6)**.
+- R-WO-11 (decided): During a workout the user can remove an exercise (confirm if it has
+  completed sets), skip a flexible slot, and discard the whole workout (confirm).
+- R-WO-12 (decided): No rep hints in set rows. The aim is the top of the range, and the
+  scheme is already shown in the card header.
   - A resolved flexible slot moves to the end of the list instead of keeping its place.
   - Unresolved flexible slots are kept as empty rows after the workout ends.
   - Fixed slot notes are not shown during the workout, only flexible slot notes.
@@ -168,6 +189,19 @@ Set   Last time    Weight    Reps    Mark complete
   right?" first.
 - P-CARD-8: The end-workout dialog lists the new PRs so they can be checked before saving.
 
+### 6.2 Bodyweight exercises (proposed, under review)
+
+- The weight field accepts negative values. The number keyboard on many phones has no
+  minus key, so bodyweight exercises get a **+ / −** toggle next to the field.
+- The field is labelled "+/− lb" and shows "BW" when empty or 0.
+- Higher is heavier: −20 beats −40 for PR and history. A PR at −20 means "less assistance
+  than ever".
+- Recommendation wording for assisted sets: ▲ **Less assistance** / ● Stay / ▼ **More
+  assistance**. Added-load sets keep Increase / Stay / Decrease.
+- Typo guard: 25% doesn't work near 0, so bodyweight exercises use a fixed jump instead
+  (**[Guess]** more than 25 lb from the PR or the reference weight) **(Q3)**.
+- Not planned: storing the user's own body weight.
+
 ## 7. History
 
 - R-HI-1: The History tab lists finished workouts, newest first, with name, date and
@@ -177,9 +211,10 @@ Set   Last time    Weight    Reps    Mark complete
 - R-HI-3: A finished workout can be deleted, with confirmation.
 - R-HI-4 (decided): Finished workouts are editable: sets, exercises and set values.
   Today they are read-only. Editing must update PR and latest weight (section 8).
-  Still open: whether name, date and time are editable too **(Q7)**.
-- No per-exercise history view exists. The data and queries partly exist.
-  **[Guess]** a per-exercise history screen is wanted next **(Q10)**.
+  Name, date, start and end time are editable too.
+- R-HI-5 (decided): A per-exercise history and progress screen is the second priority
+  after the refactor, after the timer. On it, show the best reps at each weight
+  ("155 × 12").
 
 ## 8. Weights, PR and latest weight
 
@@ -199,8 +234,8 @@ Decided (2026-12-19):
   during a workout. This stops a typo from becoming a PR.
 - R-WT-3: Both are worked out from finished workouts, so editing or deleting a finished
   workout corrects them.
-  - PR = heaviest set with at least 1 rep in any finished workout. **[Guess]** pending
-    confirmation; whether PR should consider reps is still open **(Q3)**.
+  - PR = heaviest completed set with at least 1 rep in any finished workout (decided).
+    No estimated one-rep max for now.
   - Latest = heaviest set in the most recent finished workout with that exercise.
 - R-WT-4: Superseded by section 6.1 (recommendation). Original idea, kept for context:
   target status for latest weight. When the exercise's slot has a rep range
@@ -214,7 +249,7 @@ Decided (2026-12-19):
   - Shown in the workout screen header and the exercise list.
   - **[Guess]** "every set at that weight" rather than "any set". AMRAP sets count with
     their target as the minimum. Open: a third state for hitting the top of the range
-    (time to go heavier) **(Q11)**.
+    (time to go heavier), since decided as Increase.
 
 ## 9. Data and platform
 
@@ -225,24 +260,14 @@ Decided (2026-12-19):
 
 ## 10. Open questions
 
-1. ~~Deleting an exercise with history~~ Decided: confirm, then archive (R-EX-8).
-   Remaining: what happens to a routine that uses it as a fixed slot?
-2. ~~Routine edits vs past workouts~~ Decided: past workouts are never altered (R-RT-6).
-   Remaining: does an in-progress workout pick up a routine edit?
-3. **PR and latest weight.** Partly decided: only updated when a workout ends (R-WT-2).
-   Remaining: confirm the PR/latest definitions in R-WT-3; should PR consider reps (best
-   per rep count, or estimated 1RM)? Should they be hand-editable at all?
-4. ~~Units~~ Decided: lbs only for now, kg maybe later (R-WT-1).
-5. **Target reps.** Should sets be pre-filled with the scheme's target reps (or shown as a
-   hint), and should the last weight used be pre-filled?
-6. **Removing things mid-workout.** Should users be able to remove an exercise, skip a
-   flexible slot, and discard an entire workout?
-7. ~~Editing finished workouts~~ Decided: editable (R-HI-4). Remaining: name, date
-   and time too?
-8. **Exercise name uniqueness.** Should duplicate names be blocked?
-9. **Flexible slot label.** Make it a category picker (link to the category), or keep free
-   text? What should happen to slots when their category is deleted?
-10. **Next features.** Which matter most: per-exercise history/progress, export/backup,
-    plate calculator, saved rest timer, workout notes?
-11. ~~Target status details~~ Decided: replaced by the increase/stay/decrease
-    recommendation in section 6.1.
+Decided on 2026-12-19 and folded in above: exercise delete and archive, routine edits,
+units, PR and latest weight, the exercise card, removing things mid-workout, unique
+names, editing finished workouts, and feature priority.
+
+1. **Flexible slots and tags** (section 5.1). Built-in tags that can't be changed, plus
+   custom ones, and slots that match several tags?
+2. **Timer improvements.** Which of these: remember the duration, a duration per
+   exercise or per slot, start automatically on Mark complete, keep running with the
+   screen off and alert through a notification?
+3. **Bodyweight exercises** (section 6.2). The + / − toggle, the assistance wording,
+   and the 25 lb typo guard?
