@@ -19,13 +19,11 @@
     <string name="empty_filtered_exercise_list">No exercises found with this tag.</string>
     <string name="pr_weight">PR weight</string>
     <string name="latest_weight">Latest weight</string>
-    <string name="pr_weight_value">PR: %.1f lbs</string>
-    <string name="latest_weight_value">Latest: %.1f lbs</string>
     <string name="bodyweight_exercise">Bodyweight exercise</string>
-    <string name="bodyweight_added">BW + %.1f lbs</string>
-    <string name="bodyweight_assisted">BW − %.1f lbs</string>
+    <string name="bodyweight_added">BW + %s lb</string>
+    <string name="bodyweight_assisted">BW − %s lb</string>
     <string name="bodyweight_only">Bodyweight</string>
-    <string name="weight_value">%.1f lbs</string>
+    <string name="weight_value">%s lb</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
     <string name="delete_exercise_confirmation">Are you sure you want to delete %s?</string>

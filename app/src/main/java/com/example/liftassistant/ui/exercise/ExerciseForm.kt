@@ -44,6 +44,8 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import com.example.liftassistant.R
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.domain.exercise.DeleteCategory
@@ -85,7 +87,13 @@ fun ExerciseForm(
         )
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = formState.isBodyweight,
+                    role = Role.Checkbox,
+                    onValueChange = { onFormStateChange(formState.copy(isBodyweight = it)) }
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -95,7 +103,7 @@ fun ExerciseForm(
             )
             Checkbox(
                 checked = formState.isBodyweight,
-                onCheckedChange = { onFormStateChange(formState.copy(isBodyweight = it)) }
+                onCheckedChange = null
             )
         }
 

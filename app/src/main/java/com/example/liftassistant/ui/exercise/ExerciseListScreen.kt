@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.domain.workout.ExerciseCardRules
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseStats
@@ -374,14 +375,14 @@ private fun ExerciseDetailRow(
 private fun formatWeight(weight: Float?, isBodyweight: Boolean): String = when {
     weight == null -> stringResource(R.string.no_weight_yet)
     isBodyweight -> formatBodyweightString(weight)
-    else -> stringResource(R.string.weight_value, weight)
+    else -> stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(weight))
 }
 
 @Composable
 private fun formatBodyweightString(weight: Float): String {
     return when {
-        weight > 0f -> stringResource(R.string.bodyweight_added, weight)
-        weight < 0f -> stringResource(R.string.bodyweight_assisted, -weight)
+        weight > 0f -> stringResource(R.string.bodyweight_added, ExerciseCardRules.formatWeight(weight))
+        weight < 0f -> stringResource(R.string.bodyweight_assisted, ExerciseCardRules.formatWeight(-weight))
         else -> stringResource(R.string.bodyweight_only)
     }
 }
