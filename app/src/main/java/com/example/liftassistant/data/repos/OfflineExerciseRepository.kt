@@ -45,4 +45,7 @@ class OfflineExerciseRepository(
 
     override suspend fun deleteExerciseIfUnused(exercise: Exercise): ExerciseUsage =
         exerciseDao.deleteIfUnused(exercise)
+
+    override suspend fun findExerciseWithCategories(id: Int): ExerciseWithCategories? =
+        exerciseDao.findExerciseWithCategories(id)
 }

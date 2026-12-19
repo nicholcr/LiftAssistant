@@ -21,4 +21,7 @@ class OfflineWorkoutSetRepository(
 
     override suspend fun deleteWorkoutSet(workoutSet: WorkoutSet) =
         workoutSetDao.delete(workoutSet)
+
+    override suspend fun findSetsForWorkoutExercise(workoutExerciseId: Int): List<WorkoutSet> =
+        workoutSetDao.findSetsForWorkoutExercise(workoutExerciseId)
 }

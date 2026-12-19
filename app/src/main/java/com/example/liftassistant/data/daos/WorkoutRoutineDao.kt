@@ -25,4 +25,7 @@ interface WorkoutRoutineDao {
 
     @Query("SELECT * FROM workout_routines ORDER BY name ASC")
     fun getAllWorkoutRoutine(): Flow<List<WorkoutRoutine>>
+
+    @Query("SELECT * FROM workout_routines WHERE id = :id")
+    suspend fun findWorkoutRoutine(id: Int): WorkoutRoutine?
 }

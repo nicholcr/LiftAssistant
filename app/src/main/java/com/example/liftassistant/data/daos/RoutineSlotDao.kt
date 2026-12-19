@@ -66,4 +66,7 @@ interface RoutineSlotDao {
 
     @Query("SELECT * FROM routine_slots WHERE categoryLabel = :categoryLabel")
     suspend fun getAllSlotsWithCategoryLabel(categoryLabel: String): List<RoutineSlot>
+
+    @Query("SELECT * FROM routine_slots WHERE routineId = :routineId ORDER BY `order` ASC, id ASC")
+    suspend fun findSlotsForRoutine(routineId: Int): List<RoutineSlot>
 }

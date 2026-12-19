@@ -9,4 +9,6 @@ interface WorkoutSetRepository {
     suspend fun insertAllWorkoutSets(workoutSets: List<WorkoutSet>)
     suspend fun updateWorkoutSet(workoutSet: WorkoutSet)
     suspend fun deleteWorkoutSet(workoutSet: WorkoutSet)
+    /** One-shot read, safe to call inside a transaction. */
+    suspend fun findSetsForWorkoutExercise(workoutExerciseId: Int): List<WorkoutSet>
 }

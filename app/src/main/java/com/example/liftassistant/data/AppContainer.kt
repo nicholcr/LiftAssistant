@@ -15,6 +15,15 @@ import com.example.liftassistant.data.repos.WorkoutExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
 import com.example.liftassistant.data.repos.WorkoutRoutineRepository
 import com.example.liftassistant.data.repos.WorkoutSetRepository
+import com.example.liftassistant.domain.TransactionRunner
+import com.example.liftassistant.domain.exercise.RenameCategory
+import com.example.liftassistant.domain.exercise.SaveExercise
+import com.example.liftassistant.domain.routine.SaveRoutine
+import com.example.liftassistant.domain.workout.DeleteSet
+import com.example.liftassistant.domain.workout.QuickAddExercise
+import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
+import com.example.liftassistant.domain.workout.ResolveFlexibleSlot
+import com.example.liftassistant.domain.workout.StartWorkout
 
 interface AppContainer {
     val categoryRepository: CategoryRepository
@@ -24,9 +33,22 @@ interface AppContainer {
     val routineSlotRepository: RoutineSlotRepository
     val workoutExerciseRepository: WorkoutExerciseRepository
     val workoutSetRepository: WorkoutSetRepository
+
+    val startWorkout: StartWorkout
+    val resolveFlexibleSlot: ResolveFlexibleSlot
+    val quickAddExercise: QuickAddExercise
+    val deleteSet: DeleteSet
+    val reorderWorkoutExercises: ReorderWorkoutExercises
+    val saveRoutine: SaveRoutine
+    val saveExercise: SaveExercise
+    val renameCategory: RenameCategory
 }
 
 class AppDataContainer(private val context: Context) : AppContainer {
+    private val transactionRunner: TransactionRunner by lazy {
+        RoomTransactionRunner(LiftAssistantDatabase.getDatabase(context))
+    }
+
     override val categoryRepository: CategoryRepository by lazy {
         OfflineCategoryRepository(LiftAssistantDatabase.getDatabase(context).categoryDao())
     }
@@ -47,5 +69,33 @@ class AppDataContainer(private val context: Context) : AppContainer {
     }
     override val workoutSetRepository: WorkoutSetRepository by lazy {
         OfflineWorkoutSetRepository(LiftAssistantDatabase.getDatabase(context).workoutSetDao())
+    }
+
+    override val startWorkout by lazy {
+        StartWorkout(
+            workoutRepository,
+            workoutRoutineRepository,
+            routineSlotRepository,
+            workoutExerciseRepository,
+            workoutSetRepository,
+            transactionRunner
+        )
+    }
+    override val resolveFlexibleSlot by lazy {
+        ResolveFlexibleSlot(workoutExerciseRepository, workoutSetRepository, transactionRunner)
+    }
+    override val quickAddExercise by lazy {
+        QuickAddExercise(exerciseRepository, workoutExerciseRepository, transactionRunner)
+    }
+    override val deleteSet by lazy { DeleteSet(workoutSetRepository, transactionRunner) }
+    override val reorderWorkoutExercises by lazy {
+        ReorderWorkoutExercises(workoutExerciseRepository, transactionRunner)
+    }
+    override val saveRoutine by lazy {
+        SaveRoutine(workoutRoutineRepository, routineSlotRepository, transactionRunner)
+    }
+    override val saveExercise by lazy { SaveExercise(exerciseRepository, transactionRunner) }
+    override val renameCategory by lazy {
+        RenameCategory(categoryRepository, routineSlotRepository, transactionRunner)
     }
 }

@@ -38,16 +38,17 @@ object AppViewModelProvider {
         }
         initializer {
             AddExerciseViewModel(
-                liftAssistantApplication().container.exerciseRepository,
                 liftAssistantApplication().container.categoryRepository,
-                liftAssistantApplication().container.routineSlotRepository
+                liftAssistantApplication().container.saveExercise,
+                liftAssistantApplication().container.renameCategory
             )
         }
         initializer {
             EditExerciseViewModel(
                 liftAssistantApplication().container.exerciseRepository,
                 liftAssistantApplication().container.categoryRepository,
-                liftAssistantApplication().container.routineSlotRepository,
+                liftAssistantApplication().container.saveExercise,
+                liftAssistantApplication().container.renameCategory,
                 this.createSavedStateHandle()
             )
         }
@@ -68,9 +69,8 @@ object AppViewModelProvider {
         }
         initializer {
             AddWorkoutRoutineViewModel(
-                liftAssistantApplication().container.workoutRoutineRepository,
-                liftAssistantApplication().container.routineSlotRepository,
-                liftAssistantApplication().container.exerciseRepository
+                liftAssistantApplication().container.exerciseRepository,
+                liftAssistantApplication().container.saveRoutine
             )
         }
         initializer {
@@ -78,6 +78,7 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.workoutRoutineRepository,
                 liftAssistantApplication().container.routineSlotRepository,
                 liftAssistantApplication().container.exerciseRepository,
+                liftAssistantApplication().container.saveRoutine,
                 this.createSavedStateHandle()
             )
         }
@@ -90,7 +91,11 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.workoutSetRepository,
                 liftAssistantApplication().container.exerciseRepository,
                 liftAssistantApplication().container.routineSlotRepository,
-                liftAssistantApplication().container.workoutRoutineRepository,
+                liftAssistantApplication().container.startWorkout,
+                liftAssistantApplication().container.resolveFlexibleSlot,
+                liftAssistantApplication().container.quickAddExercise,
+                liftAssistantApplication().container.deleteSet,
+                liftAssistantApplication().container.reorderWorkoutExercises,
                 this.createSavedStateHandle()
             )
         }

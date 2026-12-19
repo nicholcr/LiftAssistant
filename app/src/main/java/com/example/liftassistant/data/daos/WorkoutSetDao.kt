@@ -25,4 +25,7 @@ interface WorkoutSetDao {
 
     @Query("SELECT * FROM workout_sets WHERE workoutExerciseId = :workoutExerciseId ORDER BY `order` ASC")
     fun getSetsForWorkoutExercise(workoutExerciseId: Int): Flow<List<WorkoutSet>>
+
+    @Query("SELECT * FROM workout_sets WHERE workoutExerciseId = :workoutExerciseId ORDER BY `order` ASC")
+    suspend fun findSetsForWorkoutExercise(workoutExerciseId: Int): List<WorkoutSet>
 }

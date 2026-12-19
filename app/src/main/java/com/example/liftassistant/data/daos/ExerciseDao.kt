@@ -85,4 +85,8 @@ interface ExerciseDao {
         LIMIT 1
     """)
     fun getLatestWeightForExercise(exerciseId: Int): Flow<Float?>
+
+    @Transaction
+    @Query("SELECT * FROM exercises WHERE id = :id")
+    suspend fun findExerciseWithCategories(id: Int): ExerciseWithCategories?
 }

@@ -7,11 +7,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.ExerciseWithCategories
-import com.example.liftassistant.data.RoutineSlot
-import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.repos.ExerciseRepository
 import com.example.liftassistant.data.repos.RoutineSlotRepository
 import com.example.liftassistant.data.repos.WorkoutRoutineRepository
+import com.example.liftassistant.domain.routine.SaveRoutine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -23,6 +22,7 @@ class EditWorkoutRoutineViewModel(
     private val workoutRoutineRepository: WorkoutRoutineRepository,
     private val routineSlotRepository: RoutineSlotRepository,
     private val exerciseRepository: ExerciseRepository,
+    private val saveRoutineUseCase: SaveRoutine,
     private val savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -150,17 +150,10 @@ class EditWorkoutRoutineViewModel(
 
     suspend fun saveRoutine() {
         if (!validateForm(formState.name, formState.slots)) return
-        workoutRoutineRepository.updateWorkoutRoutine(
-            WorkoutRoutine(
-                id = routineId,
-                name = formState.name.trim()
-            )
+        saveRoutineUseCase(
+            routineId = routineId,
+            name = formState.name,
+            slots = formState.slots.map { it.toRoutineSlot(routineId) }
         )
-        val slots = formState.slots.map { slot ->
-            slot.toRoutineSlot(routineId)
-        }
-        // Update slots in place rather than deleting and reinserting them, so workouts that
-        // were started from this routine keep pointing at the same slots.
-        routineSlotRepository.syncSlotsForRoutine(routineId, slots)
     }
 }

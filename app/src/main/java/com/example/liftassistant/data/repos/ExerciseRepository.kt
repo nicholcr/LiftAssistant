@@ -21,4 +21,6 @@ interface ExerciseRepository {
 
     /** Deletes the exercise unless it is in use; see [ExerciseUsage]. */
     suspend fun deleteExerciseIfUnused(exercise: Exercise): ExerciseUsage
+    /** One-shot read, safe to call inside a transaction. */
+    suspend fun findExerciseWithCategories(id: Int): ExerciseWithCategories?
 }

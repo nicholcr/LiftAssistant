@@ -1,0 +1,228 @@
+package com.example.liftassistant.domain
+
+import com.example.liftassistant.data.Category
+import com.example.liftassistant.data.Exercise
+import com.example.liftassistant.data.ExerciseCategory
+import com.example.liftassistant.data.ExerciseUsage
+import com.example.liftassistant.data.ExerciseWithCategories
+import com.example.liftassistant.data.RoutineSlot
+import com.example.liftassistant.data.Workout
+import com.example.liftassistant.data.WorkoutExercise
+import com.example.liftassistant.data.WorkoutRoutine
+import com.example.liftassistant.data.WorkoutSet
+import com.example.liftassistant.data.repos.CategoryRepository
+import com.example.liftassistant.data.repos.ExerciseRepository
+import com.example.liftassistant.data.repos.RoutineSlotRepository
+import com.example.liftassistant.data.repos.WorkoutExerciseRepository
+import com.example.liftassistant.data.repos.WorkoutRepository
+import com.example.liftassistant.data.repos.WorkoutRoutineRepository
+import com.example.liftassistant.data.repos.WorkoutSetRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import java.util.Date
+
+/**
+ * In-memory stand-in for the database, shared by fake repositories, so use cases can be tested
+ * on the JVM. Flows emit a snapshot taken when they are requested.
+ */
+class FakeStore {
+    data class Tables(
+        val categories: Map<Int, Category> = emptyMap(),
+        val exercises: Map<Int, Exercise> = emptyMap(),
+        val exerciseCategories: Set<ExerciseCategory> = emptySet(),
+        val routines: Map<Int, WorkoutRoutine> = emptyMap(),
+        val slots: Map<Int, RoutineSlot> = emptyMap(),
+        val workouts: Map<Int, Workout> = emptyMap(),
+        val workoutExercises: Map<Int, WorkoutExercise> = emptyMap(),
+        val sets: Map<Int, WorkoutSet> = emptyMap()
+    )
+
+    var tables = Tables()
+    private var nextId = 1
+
+    /** Set to make the next write throw, to test rollback. */
+    var failOnWrite: String? = null
+
+    private fun newId() = nextId++
+
+    private fun write(name: String, change: Tables.() -> Tables) {
+        if (failOnWrite == name) throw IllegalStateException("write failed: $name")
+        tables = tables.change()
+    }
+
+    private fun <T> idOr(id: Int, assign: (Int) -> T, existing: T): Pair<Int, T> =
+        if (id == 0) newId().let { it to assign(it) } else id to existing
+
+    val transactionRunner = Runner()
+
+    /** Rolls the tables back if the block throws, like a database transaction. */
+    inner class Runner : TransactionRunner {
+        var runs = 0
+            private set
+        override suspend fun <T> run(block: suspend () -> T): T {
+            runs++
+            val before = tables
+            return try {
+                block()
+            } catch (e: Throwable) {
+                tables = before
+                throw e
+            }
+        }
+    }
+
+    private fun withCategories(exercise: Exercise) = ExerciseWithCategories(
+        exercise,
+        tables.exerciseCategories.filter { it.exerciseId == exercise.id }
+            .mapNotNull { tables.categories[it.categoryId] }
+    )
+
+    val categories = object : CategoryRepository {
+        override fun getAllCategoriesStream(): Flow<List<Category>> = flowOf(tables.categories.values.sortedBy { it.name })
+        override fun getCategoryStream(id: Int): Flow<Category?> = flowOf(tables.categories[id])
+        override suspend fun insertCategory(category: Category): Long {
+            val (id, row) = idOr(category.id, { category.copy(id = it) }, category)
+            write("insertCategory") { copy(categories = categories + (id to row)) }
+            return id.toLong()
+        }
+        override suspend fun insertAllCategories(categories: List<Category>) { categories.forEach { insertCategory(it) } }
+        override suspend fun updateCategory(category: Category) =
+            write("updateCategory") { copy(categories = categories + (category.id to category)) }
+        override suspend fun deleteCategory(category: Category) =
+            write("deleteCategory") { copy(categories = categories - category.id) }
+        override suspend fun getExerciseCountForCategory(categoryId: Int): Int =
+            tables.exerciseCategories.count { it.categoryId == categoryId }
+    }
+
+    val exercises = object : ExerciseRepository {
+        override fun getAllExercisesWithCategoriesStream() = flowOf(tables.exercises.values.map(::withCategories))
+        override fun getExerciseWithCategoriesStream(id: Int) = flowOf(tables.exercises[id]?.let(::withCategories))
+        override fun getExercisesWithCategoriesByCategoryNameStream(categoryName: String) =
+            flowOf(tables.exercises.values.map(::withCategories).filter { e -> e.categories.any { it.name == categoryName } })
+        override fun getPrWeightForExerciseStream(exerciseId: Int): Flow<Float?> = flowOf(null)
+        override fun getLatestWeightForExerciseStream(exerciseId: Int): Flow<Float?> = flowOf(null)
+        override suspend fun insertExercise(exercise: Exercise): Long {
+            val (id, row) = idOr(exercise.id, { exercise.copy(id = it) }, exercise)
+            write("insertExercise") { copy(exercises = exercises + (id to row)) }
+            return id.toLong()
+        }
+        override suspend fun insertExerciseCategory(exerciseCategory: ExerciseCategory) =
+            write("insertExerciseCategory") { copy(exerciseCategories = exerciseCategories + exerciseCategory) }
+        override suspend fun insertAllExerciseCategories(exerciseCategories: List<ExerciseCategory>) =
+            write("insertAllExerciseCategories") { copy(exerciseCategories = this.exerciseCategories + exerciseCategories) }
+        override suspend fun deleteAllCategoriesForExercise(exerciseId: Int) =
+            write("deleteAllCategoriesForExercise") { copy(exerciseCategories = exerciseCategories.filterNot { it.exerciseId == exerciseId }.toSet()) }
+        override suspend fun updateExercise(exercise: Exercise) =
+            write("updateExercise") { copy(exercises = exercises + (exercise.id to exercise)) }
+        override suspend fun deleteExercise(exercise: Exercise) =
+            write("deleteExercise") { copy(exercises = exercises - exercise.id) }
+        override suspend fun deleteExerciseIfUnused(exercise: Exercise): ExerciseUsage {
+            val usage = ExerciseUsage(
+                workoutCount = tables.workoutExercises.values.filter { it.exerciseId == exercise.id }.map { it.workoutId }.distinct().size,
+                routineCount = tables.slots.values.filter { it.fixedExerciseId == exercise.id }.map { it.routineId }.distinct().size
+            )
+            if (!usage.isInUse) deleteExercise(exercise)
+            return usage
+        }
+        override suspend fun findExerciseWithCategories(id: Int) = tables.exercises[id]?.let(::withCategories)
+    }
+
+    val routines = object : WorkoutRoutineRepository {
+        override fun getAllWorkoutRoutineStream() = flowOf(tables.routines.values.toList())
+        override fun getWorkoutRoutineStream(id: Int) = flowOf(tables.routines[id])
+        override suspend fun insertWorkoutRoutine(workoutRoutine: WorkoutRoutine): Long {
+            val (id, row) = idOr(workoutRoutine.id, { workoutRoutine.copy(id = it) }, workoutRoutine)
+            write("insertWorkoutRoutine") { copy(routines = routines + (id to row)) }
+            return id.toLong()
+        }
+        override suspend fun deleteWorkoutRoutine(workoutRoutine: WorkoutRoutine) =
+            write("deleteWorkoutRoutine") { copy(routines = routines - workoutRoutine.id) }
+        override suspend fun updateWorkoutRoutine(workoutRoutine: WorkoutRoutine) =
+            write("updateWorkoutRoutine") { copy(routines = routines + (workoutRoutine.id to workoutRoutine)) }
+        override suspend fun findWorkoutRoutine(id: Int) = tables.routines[id]
+    }
+
+    val slots = object : RoutineSlotRepository {
+        private fun ordered(routineId: Int) =
+            tables.slots.values.filter { it.routineId == routineId }.sortedWith(compareBy({ it.order }, { it.id }))
+        override fun getSlotsForRoutineStream(routineId: Int) = flowOf(ordered(routineId))
+        override fun getRoutineSlotStream(id: Int) = flowOf(tables.slots[id])
+        override suspend fun insertRoutineSlot(routineSlot: RoutineSlot) {
+            val (id, row) = idOr(routineSlot.id, { routineSlot.copy(id = it) }, routineSlot)
+            write("insertRoutineSlot") { copy(slots = slots + (id to row)) }
+        }
+        override suspend fun insertAllRoutineSlots(routineSlots: List<RoutineSlot>) { routineSlots.forEach { insertRoutineSlot(it) } }
+        override suspend fun updateRoutineSlot(routineSlot: RoutineSlot) =
+            write("updateRoutineSlot") { copy(slots = slots + (routineSlot.id to routineSlot)) }
+        override suspend fun deleteRoutineSlot(routineSlot: RoutineSlot) =
+            write("deleteRoutineSlot") { copy(slots = slots - routineSlot.id) }
+        override suspend fun deleteAllSlotsForRoutine(routineId: Int) =
+            write("deleteAllSlotsForRoutine") { copy(slots = slots.filterValues { it.routineId != routineId }) }
+        override suspend fun syncSlotsForRoutine(routineId: Int, routineSlots: List<RoutineSlot>) {
+            val existing = ordered(routineId).map { it.id }.toSet()
+            val kept = routineSlots.map { it.id }.filter { it in existing }.toSet()
+            write("syncSlotsForRoutine") { copy(slots = slots.filterKeys { it !in existing - kept }) }
+            routineSlots.forEach { slot ->
+                val owned = slot.copy(routineId = routineId)
+                if (owned.id in kept) updateRoutineSlot(owned) else insertRoutineSlot(owned.copy(id = 0))
+            }
+        }
+        override suspend fun getAllSlotsWithCategoryLabel(categoryLabel: String) =
+            tables.slots.values.filter { it.categoryLabel == categoryLabel }
+        override suspend fun findSlotsForRoutine(routineId: Int) = ordered(routineId)
+    }
+
+    val workouts = object : WorkoutRepository {
+        override fun getAllWorkoutStream() = flowOf(tables.workouts.values.toList())
+        override fun getWorkoutStream(id: Int) = flowOf(tables.workouts[id])
+        override fun getWorkoutsForRoutineStream(routineId: Int) = flowOf(tables.workouts.values.filter { it.routineUsedId == routineId })
+        override fun getInProgressWorkoutStream() = flowOf(tables.workouts.values.firstOrNull { it.endTime == null })
+        override suspend fun insertWorkout(workout: Workout): Long {
+            val (id, row) = idOr(workout.id, { workout.copy(id = it) }, workout)
+            write("insertWorkout") { copy(workouts = workouts + (id to row)) }
+            return id.toLong()
+        }
+        override suspend fun deleteWorkout(workout: Workout) = write("deleteWorkout") { copy(workouts = workouts - workout.id) }
+        override suspend fun updateWorkout(workout: Workout) = write("updateWorkout") { copy(workouts = workouts + (workout.id to workout)) }
+        override suspend fun setEndTime(workoutId: Int, endTime: Date) =
+            write("setEndTime") { copy(workouts = workouts + (workoutId to workouts.getValue(workoutId).copy(endTime = endTime))) }
+        override suspend fun findInProgressWorkout() = tables.workouts.values.firstOrNull { it.endTime == null }
+    }
+
+    val workoutExercises = object : WorkoutExerciseRepository {
+        override fun getExercisesForWorkoutStream(workoutId: Int) =
+            flowOf(tables.workoutExercises.values.filter { it.workoutId == workoutId }.sortedWith(compareBy({ it.order }, { it.id })))
+        override fun getWorkoutExerciseStream(id: Int) = flowOf(tables.workoutExercises[id])
+        override fun getWorkoutsForExerciseStream(exerciseId: Int) = flowOf(tables.workoutExercises.values.filter { it.exerciseId == exerciseId })
+        override suspend fun insertWorkoutExercise(workoutExercise: WorkoutExercise): Long {
+            val (id, row) = idOr(workoutExercise.id, { workoutExercise.copy(id = it) }, workoutExercise)
+            write("insertWorkoutExercise") { copy(workoutExercises = workoutExercises + (id to row)) }
+            return id.toLong()
+        }
+        override suspend fun updateWorkoutExercise(workoutExercise: WorkoutExercise) =
+            write("updateWorkoutExercise") { copy(workoutExercises = workoutExercises + (workoutExercise.id to workoutExercise)) }
+        override suspend fun updateExerciseId(workoutExerciseId: Int, exerciseId: Int) =
+            write("updateExerciseId") {
+                copy(workoutExercises = workoutExercises + (workoutExerciseId to workoutExercises.getValue(workoutExerciseId).copy(exerciseId = exerciseId)))
+            }
+        override suspend fun deleteWorkoutExercise(workoutExercise: WorkoutExercise) =
+            write("deleteWorkoutExercise") { copy(workoutExercises = workoutExercises - workoutExercise.id) }
+    }
+
+    val sets = object : WorkoutSetRepository {
+        private fun ordered(workoutExerciseId: Int) =
+            tables.sets.values.filter { it.workoutExerciseId == workoutExerciseId }.sortedBy { it.order }
+        override fun getSetsForWorkoutExerciseStream(workoutExerciseId: Int) = flowOf(ordered(workoutExerciseId))
+        override suspend fun insertWorkoutSet(workoutSet: WorkoutSet): Long {
+            val (id, row) = idOr(workoutSet.id, { workoutSet.copy(id = it) }, workoutSet)
+            write("insertWorkoutSet") { copy(sets = sets + (id to row)) }
+            return id.toLong()
+        }
+        override suspend fun insertAllWorkoutSets(workoutSets: List<WorkoutSet>) { workoutSets.forEach { insertWorkoutSet(it) } }
+        override suspend fun updateWorkoutSet(workoutSet: WorkoutSet) =
+            write("updateWorkoutSet") { copy(sets = sets + (workoutSet.id to workoutSet)) }
+        override suspend fun deleteWorkoutSet(workoutSet: WorkoutSet) =
+            write("deleteWorkoutSet") { copy(sets = sets - workoutSet.id) }
+        override suspend fun findSetsForWorkoutExercise(workoutExerciseId: Int) = ordered(workoutExerciseId)
+    }
+}

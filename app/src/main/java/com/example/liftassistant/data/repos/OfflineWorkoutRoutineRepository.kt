@@ -21,4 +21,7 @@ class OfflineWorkoutRoutineRepository(
 
     override suspend fun updateWorkoutRoutine(workoutRoutine: WorkoutRoutine) =
         workoutRoutineDao.update(workoutRoutine)
+
+    override suspend fun findWorkoutRoutine(id: Int): WorkoutRoutine? =
+        workoutRoutineDao.findWorkoutRoutine(id)
 }
