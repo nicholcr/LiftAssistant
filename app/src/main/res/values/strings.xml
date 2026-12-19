@@ -16,7 +16,7 @@
     <string name="edit_exercise">Edit exercise</string>
     <string name="delete_exercise">Delete exercise</string>
     <string name="empty_exercise_list">No exercises yet. Add one to get started.</string>
-    <string name="empty_filtered_exercise_list">No exercises found in this category.</string>
+    <string name="empty_filtered_exercise_list">No exercises found with this tag.</string>
     <string name="pr_weight">PR weight</string>
     <string name="latest_weight">Latest weight</string>
     <string name="pr_weight_value">PR: %.1f lbs</string>
@@ -32,7 +32,7 @@
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
     <string name="exercise_name">Exercise name</string>
-    <string name="categories">Categories</string>
+    <string name="categories">Tags</string>
     <string name="save">Save</string>
     <string name="search_exercises">Search exercises…</string>
     <string name="create_and_add_new_exercise">Create and add new exercise</string>
@@ -79,8 +79,10 @@
     <string name="slot_type_flexible">Flexible</string>
     <string name="exercise">Exercise</string>
     <string name="select_exercise">Select exercise</string>
-    <string name="category_label">Category label</string>
-    <string name="category_label_placeholder">e.g. Push accessory</string>
+    <string name="slot_name">Slot name</string>
+    <string name="slot_name_placeholder">e.g. Upper push</string>
+    <string name="slot_tags_hint">Pick from exercises with any of these tags:</string>
+    <string name="flexible_slot_tags">Flexible: %s</string>
     <string name="slot_note">Note</string>
     <string name="slot_note_placeholder">Optional note</string>
     <string name="drag_to_reorder">Drag to reorder</string>
@@ -91,14 +93,14 @@
     <string name="dismiss">Dismiss</string>
     <string name="search_or_select_exercise">Search or select exercise…</string>
     <string name="select_exercise_for_slot">Select exercise for %s</string>
-    <string name="manage_categories">Manage categories</string>
-    <string name="new_category_name">New category name…</string>
-    <string name="add_category">Add category</string>
-    <string name="delete_category">Delete category</string>
+    <string name="manage_categories">Manage tags</string>
+    <string name="new_category_name">New tag name…</string>
+    <string name="add_category">Add tag</string>
+    <string name="delete_category">Delete tag</string>
     <string name="delete_category_confirmation">Are you sure you want to delete "%s"?</string>
     <string name="delete_category_warning">"%s" is assigned to %d exercise(s). Deleting it will remove it from those exercises. Are you sure?</string>
     <string name="done">Done</string>
-    <string name="rename_category">Rename category</string>
+    <string name="rename_category">Rename tag</string>
     <string name="ok">OK</string>
     <string name="list_and">" and "</string>
     <string name="delete_used_exercise_confirmation">%1$s is used in %2$s. Deleting it removes it from your exercise list and pickers, but past workouts keep it with their sets. Delete it?</string>
@@ -111,5 +113,11 @@
     <plurals name="routine_count">
         <item quantity="one">%d routine</item>
         <item quantity="other">%d routines</item>
+    </plurals>
+    <string name="built_in_tag">Built-in</string>
+    <string name="replace_tag_title">Replace "%s"</string>
+    <plurals name="replace_tag_message">
+        <item quantity="one">"%1$s" is used by %2$d routine slot. Pick a tag to use there instead.</item>
+        <item quantity="other">"%1$s" is used by %2$d routine slots. Pick a tag to use there instead.</item>
     </plurals>
 </resources>

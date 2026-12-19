@@ -51,11 +51,10 @@ class RoomTransactionRunnerTest {
     fun startWorkoutWritesEverythingInOneTransaction() = runTest {
         val bench = db.exerciseDao().insert(Exercise(name = "Bench")).toInt()
         val routineId = db.workoutRoutineDao().insert(WorkoutRoutine(name = "Upper")).toInt()
-        db.routineSlotDao().insertAll(
-            listOf(
-                RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = bench),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "3x8", categoryLabel = "Push")
-            )
+        db.insertSlots(
+            routineId,
+            RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = bench),
+            RoutineSlot(routineId = routineId, order = 1, setScheme = "3x8", name = "Push")
         )
         val startWorkout = StartWorkout(
             OfflineWorkoutRepository(db.workoutDao()),

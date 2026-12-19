@@ -21,12 +21,17 @@ import androidx.room.PrimaryKey
         )
     ]
 )
+/**
+ * One step of a routine. A fixed slot names an exercise ([fixedExerciseId]). A flexible slot
+ * has none: it has a [name] (for example "Upper push") and tags (RoutineSlotCategory), and
+ * during a workout the user picks an exercise with any of those tags (section 5.1).
+ */
 data class RoutineSlot(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val routineId: Int,
     val order: Int,
     val setScheme: String,
     val fixedExerciseId: Int? = null,
-    val categoryLabel: String? = null,
+    val name: String? = null,
     val note: String? = null
 )

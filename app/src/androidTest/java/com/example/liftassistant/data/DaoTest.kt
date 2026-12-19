@@ -77,14 +77,13 @@ class DaoTest {
     fun routineSlotsComeBackInTheirSavedOrder() = runTest {
         val bench = exercise("Bench")
         val routineId = routine()
-        db.routineSlotDao().insertAll(
-            listOf(
-                RoutineSlot(routineId = routineId, order = 2, setScheme = "3x5", categoryLabel = "Push"),
-                RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = bench),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "3x8", categoryLabel = "Pull")
-            )
+        db.insertSlots(
+            routineId,
+            RoutineSlot(routineId = routineId, order = 2, setScheme = "3x5", name = "Push"),
+            RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = bench),
+            RoutineSlot(routineId = routineId, order = 1, setScheme = "3x8", name = "Pull")
         )
-        val orders = db.routineSlotDao().getSlotsForRoutine(routineId).first().map { it.order }
+        val orders = db.slotsOf(routineId).map { it.order }
         assertEquals(listOf(0, 1, 2), orders)
     }
 
@@ -92,26 +91,56 @@ class DaoTest {
     fun syncSlotsKeepsIdsOfSlotsThatStay() = runTest {
         val bench = exercise("Bench")
         val routineId = routine()
-        db.routineSlotDao().insertAll(
-            listOf(
-                RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = bench),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "3x8", categoryLabel = "Pull")
-            )
-        )
-        val before = db.routineSlotDao().getSlotsForRoutine(routineId).first()
-
-        db.routineSlotDao().syncSlotsForRoutine(
+        db.insertSlots(
             routineId,
-            listOf(
-                before[1].copy(order = 0),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "2x10", categoryLabel = "Core")
-            )
+            RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = bench),
+            RoutineSlot(routineId = routineId, order = 1, setScheme = "3x8", name = "Pull")
+        )
+        val before = db.slotsOf(routineId)
+
+        db.insertSlots(
+            routineId,
+            before[1].copy(order = 0),
+            RoutineSlot(routineId = routineId, order = 1, setScheme = "2x10", name = "Core")
         )
 
-        val after = db.routineSlotDao().getSlotsForRoutine(routineId).first()
+        val after = db.slotsOf(routineId)
         assertEquals(2, after.size)
         assertEquals(before[1].id, after[0].id)
         assertTrue(after.none { it.id == before[0].id })
+    }
+
+    @Test
+    fun slotTagsAreSavedReplacedAndDroppedForFixedSlots() = runTest {
+        val bench = exercise("Bench")
+        val routineId = routine()
+        val tags = db.categoryDao().getAllCategories().first().associateBy { it.name }
+        val push = tags.getValue("Push")
+        val chest = tags.getValue("Chest")
+        val ids = db.routineSlotDao().syncSlotsForRoutine(
+            routineId,
+            listOf(
+                RoutineSlotWithCategories(RoutineSlot(routineId = routineId, order = 0, setScheme = "3x8", name = "Upper push"), listOf(push, chest)),
+                RoutineSlotWithCategories(RoutineSlot(routineId = routineId, order = 1, setScheme = "3x5", fixedExerciseId = bench), listOf(push))
+            )
+        )
+        var saved = db.routineSlotDao().findSlotsWithCategoriesForRoutine(routineId)
+        assertEquals(setOf("Push", "Chest"), saved[0].categories.map { it.name }.toSet())
+        assertTrue(saved[1].categories.isEmpty())
+        assertEquals(listOf(ids[0]), db.routineSlotDao().findSlotIdsWithCategory(push.id))
+
+        db.routineSlotDao().syncSlotsForRoutine(routineId, listOf(saved[0].copy(categories = listOf(chest))))
+
+        saved = db.routineSlotDao().findSlotsWithCategoriesForRoutine(routineId)
+        assertEquals(listOf("Chest"), saved.single().categories.map { it.name })
+    }
+
+    @Test
+    fun defaultTagsAreBuiltIn() = runTest {
+        val categories = db.categoryDao().getAllCategories().first()
+        assertTrue(categories.all { it.isBuiltIn })
+        val id = db.categoryDao().insert(Category(name = "Machine")).toInt()
+        assertEquals(false, db.categoryDao().findCategory(id)?.isBuiltIn)
     }
 
     @Test

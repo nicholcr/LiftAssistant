@@ -1,7 +1,9 @@
 package com.example.liftassistant.ui.workout_routine
 
+import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.RoutineSlot
+import com.example.liftassistant.data.RoutineSlotWithCategories
 
 enum class SlotType { Fixed, Flexible }
 
@@ -11,7 +13,9 @@ data class RoutineSlotFormState(
     val setScheme: String = "",
     val slotType: SlotType = SlotType.Fixed,
     val fixedExercise: Exercise? = null,
-    val categoryLabel: String = "",
+    /** A flexible slot's name and tags. */
+    val name: String = "",
+    val tags: List<Category> = emptyList(),
     val note: String = "",
     val isValid: Boolean = false
 )
@@ -22,15 +26,19 @@ data class RoutineFormState(
     val isValid: Boolean = false
 )
 
-fun RoutineSlotFormState.toRoutineSlot(routineId: Int): RoutineSlot = RoutineSlot(
-    id = id ?: 0,
-    routineId = routineId,
-    order = order,
-    setScheme = setScheme,
-    fixedExerciseId = if (slotType == SlotType.Fixed) fixedExercise?.id else null,
-    categoryLabel = if (slotType == SlotType.Flexible) categoryLabel else null,
-    note = note.ifBlank { null }
-)
+fun RoutineSlotFormState.toRoutineSlot(routineId: Int): RoutineSlotWithCategories =
+    RoutineSlotWithCategories(
+        slot = RoutineSlot(
+            id = id ?: 0,
+            routineId = routineId,
+            order = order,
+            setScheme = setScheme.trim(),
+            fixedExerciseId = if (slotType == SlotType.Fixed) fixedExercise?.id else null,
+            name = if (slotType == SlotType.Flexible) name.trim() else null,
+            note = note.trim().ifBlank { null }
+        ),
+        categories = if (slotType == SlotType.Flexible) tags else emptyList()
+    )
 
 /**
  * The routine form's edits as pure functions: each takes the current state and returns the next
@@ -58,7 +66,7 @@ object RoutineFormReducer {
         if (slot.setScheme.isBlank()) return false
         return when (slot.slotType) {
             SlotType.Fixed -> slot.fixedExercise != null
-            SlotType.Flexible -> slot.categoryLabel.isNotBlank()
+            SlotType.Flexible -> slot.name.isNotBlank() && slot.tags.isNotEmpty()
         }
     }
 

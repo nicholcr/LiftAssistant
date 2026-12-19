@@ -17,6 +17,7 @@ import com.example.liftassistant.data.repos.WorkoutRoutineRepository
 import com.example.liftassistant.data.repos.WorkoutSetRepository
 import com.example.liftassistant.domain.TransactionRunner
 import com.example.liftassistant.domain.exercise.RenameCategory
+import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.domain.exercise.DeleteExercise
 import com.example.liftassistant.domain.exercise.SaveExercise
 import com.example.liftassistant.domain.routine.SaveRoutine
@@ -45,6 +46,7 @@ interface AppContainer {
     val saveExercise: SaveExercise
     val deleteExercise: DeleteExercise
     val renameCategory: RenameCategory
+    val deleteCategory: DeleteCategory
     val endWorkout: EndWorkout
 }
 
@@ -96,10 +98,18 @@ class AppDataContainer(private val context: Context) : AppContainer {
         ReorderWorkoutExercises(workoutExerciseRepository, transactionRunner)
     }
     override val saveRoutine by lazy {
-        SaveRoutine(workoutRoutineRepository, routineSlotRepository, transactionRunner)
+        SaveRoutine(
+            workoutRoutineRepository,
+            routineSlotRepository,
+            workoutRepository,
+            workoutExerciseRepository,
+            workoutSetRepository,
+            exerciseRepository,
+            transactionRunner
+        )
     }
     override val saveExercise by lazy { SaveExercise(exerciseRepository, transactionRunner) }
-    override val deleteExercise by lazy { DeleteExercise(exerciseRepository, transactionRunner) }
+    override val deleteExercise by lazy { DeleteExercise(exerciseRepository, routineSlotRepository, transactionRunner) }
     override val endWorkout by lazy {
         EndWorkout(
             workoutRepository,
@@ -111,6 +121,9 @@ class AppDataContainer(private val context: Context) : AppContainer {
         )
     }
     override val renameCategory by lazy {
-        RenameCategory(categoryRepository, routineSlotRepository, transactionRunner)
+        RenameCategory(categoryRepository, transactionRunner)
+    }
+    override val deleteCategory by lazy {
+        DeleteCategory(categoryRepository, routineSlotRepository, transactionRunner)
     }
 }

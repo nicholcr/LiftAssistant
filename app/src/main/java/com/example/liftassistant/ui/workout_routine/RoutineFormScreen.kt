@@ -80,6 +80,7 @@ private fun RoutineFormScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
     val availableExercises by viewModel.availableExercises.collectAsState()
+    val availableTags by viewModel.availableTags.collectAsState()
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -103,6 +104,7 @@ private fun RoutineFormScreen(
         RoutineForm(
             formState = viewModel.formState,
             availableExercises = availableExercises,
+            availableTags = availableTags,
             onNameChange = viewModel::updateName,
             onSlotUpdate = viewModel::updateSlot,
             onSlotRemove = viewModel::removeSlot,

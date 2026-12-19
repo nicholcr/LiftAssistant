@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.liftassistant.data.repos.OfflineExerciseRepository
+import com.example.liftassistant.data.repos.OfflineRoutineSlotRepository
 import com.example.liftassistant.domain.exercise.DeleteExercise
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,6 +47,7 @@ class DataBugRegressionTest {
 
     private fun deleteExercise() = DeleteExercise(
         OfflineExerciseRepository(db.exerciseDao()),
+        OfflineRoutineSlotRepository(db.routineSlotDao()),
         RoomTransactionRunner(db)
     )
 
@@ -98,7 +100,7 @@ class DataBugRegressionTest {
             )
         }
 
-        val slots = db.routineSlotDao().getSlotsForRoutine(routineId).first()
+        val slots = db.slotsOf(routineId)
         val workoutExercises = db.workoutExerciseDao().getExercisesForWorkout(workoutId).first()
 
         assertEquals(listOf(0, 1, 2), slots.map { it.order })
@@ -110,13 +112,12 @@ class DataBugRegressionTest {
         val routineId = newRoutine()
         val squat = newExercise("Squat")
         val bench = newExercise("Bench")
-        db.routineSlotDao().insertAll(
-            listOf(
-                RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = squat.id),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "3x5", fixedExerciseId = bench.id)
-            )
+        db.insertSlots(
+            routineId,
+            RoutineSlot(routineId = routineId, order = 0, setScheme = "3x5", fixedExerciseId = squat.id),
+            RoutineSlot(routineId = routineId, order = 1, setScheme = "3x5", fixedExerciseId = bench.id)
         )
-        val (squatSlot, benchSlot) = db.routineSlotDao().getSlotsForRoutine(routineId).first()
+        val (squatSlot, benchSlot) = db.slotsOf(routineId)
         val workoutId = db.workoutDao().insert(Workout(name = "W")).toInt()
         val squatWeId = db.workoutExerciseDao().insert(
             WorkoutExercise(workoutId = workoutId, exerciseId = squat.id, order = 0, routineSlotId = squatSlot.id)
@@ -126,19 +127,17 @@ class DataBugRegressionTest {
         ).toInt()
 
         // Edit: change the squat scheme, remove bench, add a flexible slot.
-        db.routineSlotDao().syncSlotsForRoutine(
+        db.insertSlots(
             routineId,
-            listOf(
-                squatSlot.copy(setScheme = "5x5"),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "3x10", categoryLabel = "Back")
-            )
+            squatSlot.copy(setScheme = "5x5"),
+            RoutineSlot(routineId = routineId, order = 1, setScheme = "3x10", name = "Back")
         )
 
-        val slots = db.routineSlotDao().getSlotsForRoutine(routineId).first()
+        val slots = db.slotsOf(routineId)
         assertEquals(2, slots.size)
         assertEquals(squatSlot.id, slots[0].id)
         assertEquals("5x5", slots[0].setScheme)
-        assertEquals("Back", slots[1].categoryLabel)
+        assertEquals("Back", slots[1].name)
         assertTrue(slots[1].id != benchSlot.id)
 
         val squatWe = db.workoutExerciseDao().getWorkoutExercise(squatWeId).first()

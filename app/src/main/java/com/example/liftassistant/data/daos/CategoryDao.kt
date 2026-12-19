@@ -26,8 +26,11 @@ interface CategoryDao {
     @Query("SELECT * FROM categories WHERE id = :id")
     fun getCategory(id: Int): Flow<Category?>
 
-    @Query("SELECT * FROM categories ORDER BY name ASC")
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE ASC")
     fun getAllCategories(): Flow<List<Category>>
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun findCategory(id: Int): Category?
 
     @Query("SELECT COUNT(*) FROM exercise_categories WHERE categoryId = :categoryId")
     suspend fun getExerciseCountForCategory(categoryId: Int): Int

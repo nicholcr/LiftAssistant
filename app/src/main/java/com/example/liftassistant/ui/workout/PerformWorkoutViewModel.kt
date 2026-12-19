@@ -41,6 +41,8 @@ data class WorkoutExerciseItem(
 
 data class UnresolvedSlotItem(
     val routineSlot: RoutineSlot,
+    /** The slot's tag names; the picker offers exercises with any of them. */
+    val tags: List<String> = emptyList(),
     val availableExercises: List<ExerciseWithCategories>,
     val workoutExerciseId: Int = 0,
     /** The placeholder WorkoutExercise's order, i.e. where this slot sits in the workout. */
@@ -108,16 +110,15 @@ class PerformWorkoutViewModel(
             if (workoutExercise.exerciseId != null) {
                 exerciseItems.add(buildExerciseItem(workoutExercise))
             } else {
-                val slot = workoutExercise.routineSlotId?.let { slotId ->
-                    routineSlotRepository.getRoutineSlotStream(slotId).first()
+                val slotWithTags = workoutExercise.routineSlotId?.let { slotId ->
+                    routineSlotRepository.findSlotWithCategories(slotId)
                 }
-                if (slot != null) {
-                    val filteredExercises = availableExercises.filter { ewc ->
-                        ewc.categories.any { it.name == slot.categoryLabel }
-                    }
+                if (slotWithTags != null) {
+                    val filteredExercises = availableExercises.filter(slotWithTags::matches)
                     unresolvedSlots.add(
                         UnresolvedSlotItem(
-                            routineSlot = slot,
+                            routineSlot = slotWithTags.slot,
+                            tags = slotWithTags.categories.map { it.name },
                             availableExercises = filteredExercises
                                 .ifEmpty { availableExercises },
                             workoutExerciseId = workoutExercise.id,
@@ -155,7 +156,7 @@ class PerformWorkoutViewModel(
             .first()
         val setScheme = workoutExercise.setScheme
             ?: workoutExercise.routineSlotId?.let { slotId ->
-                routineSlotRepository.getRoutineSlotStream(slotId).first()?.setScheme
+                routineSlotRepository.findSlotWithCategories(slotId)?.slot?.setScheme
             }
         return WorkoutExerciseItem(
             workoutExercise = workoutExercise,

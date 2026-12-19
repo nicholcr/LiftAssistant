@@ -41,6 +41,7 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.categoryRepository,
                 liftAssistantApplication().container.saveExercise,
                 liftAssistantApplication().container.renameCategory,
+                liftAssistantApplication().container.deleteCategory,
                 this.createSavedStateHandle()
             )
         }
@@ -64,6 +65,7 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.workoutRoutineRepository,
                 liftAssistantApplication().container.routineSlotRepository,
                 liftAssistantApplication().container.exerciseRepository,
+                liftAssistantApplication().container.categoryRepository,
                 liftAssistantApplication().container.saveRoutine,
                 this.createSavedStateHandle()
             )

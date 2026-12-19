@@ -22,11 +22,12 @@ import com.example.liftassistant.data.daos.WorkoutSetDao
         ExerciseCategory::class,
         WorkoutRoutine::class,
         RoutineSlot::class,
+        RoutineSlotCategory::class,
         Workout::class,
         WorkoutExercise::class,
         WorkoutSet::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -44,7 +45,7 @@ abstract class LiftAssistantDatabase : RoomDatabase() {
         @Volatile
         private var Instance: LiftAssistantDatabase? = null
 
-        /** Categories every new install starts with. */
+        /** Categories every new install starts with. They are built in: locked against rename and delete. */
         val DEFAULT_CATEGORIES = listOf(
             "Push", "Pull", "Legs", "Core",
             "Chest", "Back", "Shoulders",
@@ -63,7 +64,7 @@ abstract class LiftAssistantDatabase : RoomDatabase() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
                 DEFAULT_CATEGORIES.forEach { name ->
-                    db.execSQL("INSERT OR IGNORE INTO categories (name) VALUES (?)", arrayOf(name))
+                    db.execSQL("INSERT OR IGNORE INTO categories (name, isBuiltIn) VALUES (?, 1)", arrayOf(name))
                 }
             }
 

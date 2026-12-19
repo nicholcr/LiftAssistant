@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.repos.CategoryRepository
 import com.example.liftassistant.data.repos.ExerciseRepository
+import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.domain.exercise.RenameCategory
 import com.example.liftassistant.domain.exercise.SaveExercise
 import kotlinx.coroutines.flow.SharingStarted
@@ -27,6 +28,7 @@ class ExerciseFormViewModel(
     private val categoryRepository: CategoryRepository,
     private val saveExerciseUseCase: SaveExercise,
     private val renameCategoryUseCase: RenameCategory,
+    private val deleteCategoryUseCase: DeleteCategory,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -97,13 +99,18 @@ class ExerciseFormViewModel(
         categoryRepository.insertCategory(Category(name = name.trim()))
     }
 
-    suspend fun deleteCategory(category: Category) {
-        categoryRepository.deleteCategory(category)
-        formState = formState.copy(
-            selectedCategories = formState.selectedCategories.filter {
-                it.id != category.id
-            }
-        )
+    /**
+     * Deletes a custom tag. If routine slots use it, nothing is deleted until the user picks a
+     * [replacementId]; the result says how many slots need one.
+     */
+    suspend fun deleteCategory(category: Category, replacementId: Int?): DeleteCategory.Result {
+        val result = deleteCategoryUseCase(category, replacementId)
+        if (result == DeleteCategory.Result.Deleted) {
+            formState = formState.copy(
+                selectedCategories = formState.selectedCategories.filter { it.id != category.id }
+            )
+        }
+        return result
     }
 
     suspend fun renameCategory(category: Category, newName: String) {

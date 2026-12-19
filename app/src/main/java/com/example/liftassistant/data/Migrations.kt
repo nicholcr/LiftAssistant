@@ -130,8 +130,62 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+/**
+ * Schema v5 (tags, section 5.1):
+ * - categories: new `isBuiltIn`, set for the default tags that still have their default name.
+ * - routine_slots: `categoryLabel` becomes `name` (the flexible slot's display name).
+ * - routine_slot_categories: new join table of flexible slots and their tags. Each flexible slot
+ *   is linked to the tag whose name matches its old label, ignoring case and spaces. A label
+ *   with no matching tag keeps its name and gets no tags (its picker shows every exercise).
+ */
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `categories` ADD COLUMN `isBuiltIn` INTEGER NOT NULL DEFAULT 0")
+        val defaults = LiftAssistantDatabase.DEFAULT_CATEGORIES
+        db.execSQL(
+            "UPDATE `categories` SET `isBuiltIn` = 1 WHERE `name` IN (${defaults.joinToString { "?" }})",
+            defaults.toTypedArray()
+        )
+
+        db.execSQL(
+            "CREATE TABLE `routine_slots_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`routineId` INTEGER NOT NULL, `order` INTEGER NOT NULL, `setScheme` TEXT NOT NULL, " +
+                "`fixedExerciseId` INTEGER, `name` TEXT, `note` TEXT, " +
+                "FOREIGN KEY(`routineId`) REFERENCES `workout_routines`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`fixedExerciseId`) REFERENCES `exercises`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT )"
+        )
+        db.execSQL(
+            "INSERT INTO `routine_slots_new` (`id`, `routineId`, `order`, `setScheme`, `fixedExerciseId`, `name`, `note`) " +
+                "SELECT `id`, `routineId`, `order`, `setScheme`, `fixedExerciseId`, " +
+                "CASE WHEN `fixedExerciseId` IS NULL THEN TRIM(`categoryLabel`) END, `note` FROM `routine_slots`"
+        )
+        db.execSQL("DROP TABLE `routine_slots`")
+        db.execSQL("ALTER TABLE `routine_slots_new` RENAME TO `routine_slots`")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `routine_slot_categories` (`slotId` INTEGER NOT NULL, " +
+                "`categoryId` INTEGER NOT NULL, PRIMARY KEY(`slotId`, `categoryId`), " +
+                "FOREIGN KEY(`slotId`) REFERENCES `routine_slots`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                "FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_routine_slot_categories_categoryId` " +
+                "ON `routine_slot_categories` (`categoryId`)"
+        )
+        db.execSQL(
+            """
+            INSERT OR IGNORE INTO `routine_slot_categories` (`slotId`, `categoryId`)
+            SELECT rs.`id`, c.`id` FROM `routine_slots` rs
+            INNER JOIN `categories` c ON LOWER(TRIM(c.`name`)) = LOWER(rs.`name`)
+            WHERE rs.`fixedExerciseId` IS NULL
+            """
+        )
+    }
+}
+
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2,
     MIGRATION_2_3,
-    MIGRATION_3_4
+    MIGRATION_3_4,
+    MIGRATION_4_5
 )

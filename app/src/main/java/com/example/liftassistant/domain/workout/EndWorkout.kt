@@ -33,8 +33,8 @@ class EndWorkout(
 
         workoutExerciseRepository.findExercisesForWorkout(workoutId).forEach { workoutExercise ->
             val slotScheme = workoutExercise.routineSlotId
-                ?.let { routineSlotRepository.findRoutineSlot(it) }
-                ?.setScheme
+                ?.let { routineSlotRepository.findSlotWithCategories(it) }
+                ?.slot?.setScheme
             if (workoutExercise.setScheme == null && slotScheme != null) {
                 workoutExerciseRepository.updateWorkoutExercise(
                     workoutExercise.copy(setScheme = slotScheme)

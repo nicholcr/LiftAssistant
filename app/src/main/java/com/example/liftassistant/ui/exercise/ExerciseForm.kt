@@ -39,12 +39,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.liftassistant.R
 import com.example.liftassistant.data.Category
+import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 import kotlinx.coroutines.launch
 
@@ -55,7 +57,7 @@ fun ExerciseForm(
     onFormStateChange: (ExerciseFormState) -> Unit,
     onSaveClick: () -> Unit,
     onAddCategory: suspend (String) -> Unit,
-    onDeleteCategory: suspend (Category) -> Unit,
+    onDeleteCategory: suspend (Category, Int?) -> DeleteCategory.Result,
     onRenameCategory: suspend (Category, String) -> Unit,
     onGetExerciseCount: suspend (Int) -> Int,
     modifier: Modifier = Modifier
@@ -160,7 +162,7 @@ fun ExerciseForm(
 fun CategoryManagerDialog(
     availableCategories: List<Category>,
     onAddCategory: suspend (String) -> Unit,
-    onDeleteCategory: suspend (Category) -> Unit,
+    onDeleteCategory: suspend (Category, Int?) -> DeleteCategory.Result,
     onRenameCategory: suspend (Category, String) -> Unit,
     onGetExerciseCount: suspend (Int) -> Int,
     onDismiss: () -> Unit
@@ -168,6 +170,7 @@ fun CategoryManagerDialog(
     val coroutineScope = rememberCoroutineScope()
     var newCategoryName by remember { mutableStateOf("") }
     var categoryToDelete by remember { mutableStateOf<Category?>(null) }
+    var replacementNeeded by remember { mutableStateOf<Pair<Category, Int>?>(null) }
     var exerciseCountForDelete by remember { mutableStateOf(0) }
     var editingCategoryId by remember { mutableStateOf<Int?>(null) }
     var editingCategoryName by remember { mutableStateOf("") }
@@ -269,12 +272,19 @@ fun CategoryManagerDialog(
                                     style = MaterialTheme.typography.bodyLarge,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable {
+                                        .clickable(enabled = !category.isBuiltIn) {
                                             editingCategoryId = category.id
                                             editingCategoryName = category.name
                                         }
                                 )
-                                IconButton(
+                                if (category.isBuiltIn) {
+                                    Text(
+                                        text = stringResource(R.string.built_in_tag),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(end = 12.dp)
+                                    )
+                                } else IconButton(
                                     onClick = {
                                         coroutineScope.launch {
                                             exerciseCountForDelete =
@@ -309,13 +319,74 @@ fun CategoryManagerDialog(
             exerciseCount = exerciseCountForDelete,
             onConfirm = {
                 coroutineScope.launch {
-                    onDeleteCategory(category)
+                    val result = onDeleteCategory(category, null)
                     categoryToDelete = null
+                    if (result is DeleteCategory.Result.NeedsReplacement) {
+                        replacementNeeded = category to result.slotCount
+                    }
                 }
             },
             onDismiss = { categoryToDelete = null }
         )
     }
+
+    replacementNeeded?.let { (category, slotCount) ->
+        ReplacementTagDialog(
+            categoryName = category.name,
+            slotCount = slotCount,
+            choices = availableCategories.filter { it.id != category.id },
+            onPick = { replacement ->
+                coroutineScope.launch {
+                    onDeleteCategory(category, replacement.id)
+                    replacementNeeded = null
+                }
+            },
+            onDismiss = { replacementNeeded = null }
+        )
+    }
+}
+
+/** Asks which tag replaces a deleted tag in the routine slots that use it (section 5.1). */
+@Composable
+private fun ReplacementTagDialog(
+    categoryName: String,
+    slotCount: Int,
+    choices: List<Category>,
+    onPick: (Category) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.replace_tag_title, categoryName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))) {
+                Text(
+                    LocalContext.current.resources.getQuantityString(
+                        R.plurals.replace_tag_message, slotCount, categoryName, slotCount
+                    )
+                )
+                LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                    items(items = choices, key = { it.id }) { choice ->
+                        Text(
+                            text = choice.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPick(choice) }
+                                .padding(vertical = 12.dp)
+                        )
+                        HorizontalDivider()
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable
@@ -371,7 +442,7 @@ private fun ExerciseFormEmptyPreview() {
             onFormStateChange = {},
             onSaveClick = {},
             onAddCategory = {},
-            onDeleteCategory = {},
+            onDeleteCategory = { _, _ -> DeleteCategory.Result.Deleted },
             onRenameCategory = { _, _ -> },
             onGetExerciseCount = { 0 }
         )
@@ -403,7 +474,7 @@ private fun ExerciseFormFilledPreview() {
             onFormStateChange = {},
             onSaveClick = {},
             onAddCategory = {},
-            onDeleteCategory = {},
+            onDeleteCategory = { _, _ -> DeleteCategory.Result.Deleted },
             onRenameCategory = { _, _ -> },
             onGetExerciseCount = { 0 }
         )
