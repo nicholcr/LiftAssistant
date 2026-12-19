@@ -61,6 +61,7 @@ import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
+import com.example.liftassistant.data.ExerciseStats
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
@@ -81,10 +82,9 @@ fun ExerciseListScreen(
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiState by viewModel.uiState.collectAsState()
-    val blockedDeletion by viewModel.blockedDeletion.collectAsState()
+    val pendingDeletion by viewModel.pendingDeletion.collectAsState()
     var expandedExerciseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
-    var exerciseToDelete by remember { mutableStateOf<ExerciseWithCategories?>(null) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -111,6 +111,7 @@ fun ExerciseListScreen(
     ) { innerPadding ->
         ExerciseListBody(
             exerciseList = uiState.exerciseList,
+            stats = uiState.stats,
             allCategories = uiState.allCategories,
             expandedExerciseId = expandedExerciseId,
             selectedCategoryId = selectedCategoryId,
@@ -122,70 +123,26 @@ fun ExerciseListScreen(
                 expandedExerciseId = if (expandedExerciseId == id) null else id
             },
             onEditClick = navigateToEditExercise,
-            onDeleteClick = { exerciseToDelete = it },
+            onDeleteClick = { viewModel.requestDelete(it.exercise) },
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding
         )
     }
 
-    exerciseToDelete?.let { exerciseWithCategories ->
+    pendingDeletion?.let { pending ->
         DeleteConfirmationDialog(
-            exerciseName = exerciseWithCategories.exercise.name,
-            onConfirm = {
-                viewModel.deleteExercise(exerciseWithCategories.exercise)
-                exerciseToDelete = null
-            },
-            onDismiss = { exerciseToDelete = null }
+            pending = pending,
+            onConfirm = viewModel::confirmDelete,
+            onDismiss = viewModel::dismissDelete
         )
     }
-
-    blockedDeletion?.let { blocked ->
-        ExerciseInUseDialog(
-            blocked = blocked,
-            onDismiss = viewModel::dismissBlockedDeletion
-        )
-    }
-}
-
-@Composable
-private fun ExerciseInUseDialog(
-    blocked: BlockedExerciseDeletion,
-    onDismiss: () -> Unit
-) {
-    val usage = blocked.usage
-    val resources = LocalContext.current.resources
-    val parts = buildList {
-        if (usage.workoutCount > 0) {
-            add(resources.getQuantityString(R.plurals.workout_count, usage.workoutCount, usage.workoutCount))
-        }
-        if (usage.routineCount > 0) {
-            add(resources.getQuantityString(R.plurals.routine_count, usage.routineCount, usage.routineCount))
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.exercise_in_use_title)) },
-        text = {
-            Text(
-                stringResource(
-                    R.string.exercise_in_use_message,
-                    blocked.exerciseName,
-                    parts.joinToString(stringResource(R.string.list_and))
-                )
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.ok))
-            }
-        }
-    )
 }
 
 @Composable
 private fun ExerciseListBody(
     exerciseList: List<ExerciseWithCategories>,
     allCategories: List<Category>,
+    stats: Map<Int, ExerciseStats>,
     expandedExerciseId: Int?,
     selectedCategoryId: Int?,
     onCategoryFilterClick: (Int) -> Unit,
@@ -247,6 +204,7 @@ private fun ExerciseListBody(
                 items(items = filteredExercises, key = { it.exercise.id }) { exerciseWithCategories ->
                     ExerciseCard(
                         exerciseWithCategories = exerciseWithCategories,
+                        stats = stats[exerciseWithCategories.exercise.id],
                         isExpanded = expandedExerciseId == exerciseWithCategories.exercise.id,
                         onCardClick = { onCardClick(exerciseWithCategories.exercise.id) },
                         onEditClick = { onEditClick(exerciseWithCategories.exercise.id) },
@@ -262,6 +220,7 @@ private fun ExerciseListBody(
 @Composable
 private fun ExerciseCard(
     exerciseWithCategories: ExerciseWithCategories,
+    stats: ExerciseStats?,
     isExpanded: Boolean,
     onCardClick: () -> Unit,
     onEditClick: () -> Unit,
@@ -311,6 +270,7 @@ private fun ExerciseCard(
                     HorizontalDivider()
                     ExerciseDetails(
                         exerciseWithCategories = exerciseWithCategories,
+                        stats = stats,
                         onEditClick = onEditClick,
                         onDeleteClick = onDeleteClick
                     )
@@ -323,6 +283,7 @@ private fun ExerciseCard(
 @Composable
 private fun ExerciseDetails(
     exerciseWithCategories: ExerciseWithCategories,
+    stats: ExerciseStats?,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -336,17 +297,11 @@ private fun ExerciseDetails(
     ) {
         ExerciseDetailRow(
             label = stringResource(R.string.pr_weight),
-            value = if (exercise.isBodyweight)
-                formatBodyweightString(exercise.prWeight)
-            else
-                stringResource(R.string.weight_value, exercise.prWeight)
+            value = formatWeight(stats?.prWeight, exercise.isBodyweight)
         )
         ExerciseDetailRow(
             label = stringResource(R.string.latest_weight),
-            value = if (exercise.isBodyweight)
-                formatBodyweightString(exercise.latestWeight)
-            else
-                stringResource(R.string.weight_value, exercise.latestWeight)
+            value = formatWeight(stats?.latestWeight, exercise.isBodyweight)
         )
         ExerciseDetailRow(
             label = stringResource(R.string.bodyweight_exercise),
@@ -414,6 +369,14 @@ private fun ExerciseDetailRow(
     }
 }
 
+/** A computed weight, or a dash when the exercise has no finished sets yet. */
+@Composable
+private fun formatWeight(weight: Float?, isBodyweight: Boolean): String = when {
+    weight == null -> stringResource(R.string.no_weight_yet)
+    isBodyweight -> formatBodyweightString(weight)
+    else -> stringResource(R.string.weight_value, weight)
+}
+
 @Composable
 private fun formatBodyweightString(weight: Float): String {
     return when {
@@ -425,14 +388,33 @@ private fun formatBodyweightString(weight: Float): String {
 
 @Composable
 private fun DeleteConfirmationDialog(
-    exerciseName: String,
+    pending: PendingExerciseDeletion,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val usage = pending.usage
+    val resources = LocalContext.current.resources
+    val message = if (usage.isInUse) {
+        val parts = buildList {
+            if (usage.workoutCount > 0) {
+                add(resources.getQuantityString(R.plurals.workout_count, usage.workoutCount, usage.workoutCount))
+            }
+            if (usage.routineCount > 0) {
+                add(resources.getQuantityString(R.plurals.routine_count, usage.routineCount, usage.routineCount))
+            }
+        }
+        stringResource(
+            R.string.delete_used_exercise_confirmation,
+            pending.exercise.name,
+            parts.joinToString(stringResource(R.string.list_and))
+        )
+    } else {
+        stringResource(R.string.delete_exercise_confirmation, pending.exercise.name)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.delete_exercise)) },
-        text = { Text(stringResource(R.string.delete_exercise_confirmation, exerciseName)) },
+        text = { Text(message) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(stringResource(R.string.confirm))
@@ -452,6 +434,7 @@ private fun ExerciseListEmptyPreview() {
     LiftAssistantTheme {
         ExerciseListBody(
             exerciseList = emptyList(),
+            stats = emptyMap(),
             allCategories = emptyList(),
             expandedExerciseId = null,
             selectedCategoryId = null,
@@ -470,14 +453,15 @@ private fun ExerciseListCollapsedPreview() {
         ExerciseListBody(
             exerciseList = listOf(
                 ExerciseWithCategories(
-                    exercise = Exercise(id = 1, name = "Bench Press", prWeight = 185f, latestWeight = 175f),
+                    exercise = Exercise(id = 1, name = "Bench Press"),
                     categories = listOf(Category(id = 1, name = "Push"), Category(id = 5, name = "Chest"))
                 ),
                 ExerciseWithCategories(
-                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true, prWeight = 45f, latestWeight = 25f),
+                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true),
                     categories = listOf(Category(id = 2, name = "Pull"), Category(id = 6, name = "Biceps"))
                 )
             ),
+            stats = previewStats,
             allCategories = listOf(
                 Category(id = 1, name = "Push"),
                 Category(id = 2, name = "Pull"),
@@ -503,14 +487,15 @@ private fun ExerciseListExpandedPreview() {
         ExerciseListBody(
             exerciseList = listOf(
                 ExerciseWithCategories(
-                    exercise = Exercise(id = 1, name = "Bench Press", prWeight = 185f, latestWeight = 175f),
+                    exercise = Exercise(id = 1, name = "Bench Press"),
                     categories = listOf(Category(id = 1, name = "Push"), Category(id = 5, name = "Chest"))
                 ),
                 ExerciseWithCategories(
-                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true, prWeight = 45f, latestWeight = 25f),
+                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true),
                     categories = listOf(Category(id = 2, name = "Pull"), Category(id = 6, name = "Biceps"))
                 )
             ),
+            stats = previewStats,
             allCategories = listOf(
                 Category(id = 1, name = "Push"),
                 Category(id = 2, name = "Pull"),
@@ -536,14 +521,15 @@ private fun ExerciseListFilteredPreview() {
         ExerciseListBody(
             exerciseList = listOf(
                 ExerciseWithCategories(
-                    exercise = Exercise(id = 1, name = "Bench Press", prWeight = 185f, latestWeight = 175f),
+                    exercise = Exercise(id = 1, name = "Bench Press"),
                     categories = listOf(Category(id = 1, name = "Push"), Category(id = 5, name = "Chest"))
                 ),
                 ExerciseWithCategories(
-                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true, prWeight = 45f, latestWeight = 25f),
+                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true),
                     categories = listOf(Category(id = 2, name = "Pull"), Category(id = 6, name = "Biceps"))
                 )
             ),
+            stats = previewStats,
             allCategories = listOf(
                 Category(id = 1, name = "Push"),
                 Category(id = 2, name = "Pull"),
@@ -561,3 +547,8 @@ private fun ExerciseListFilteredPreview() {
         )
     }
 }
+
+private val previewStats = mapOf(
+    1 to ExerciseStats(exerciseId = 1, prWeight = 185f, latestWeight = 175f),
+    2 to ExerciseStats(exerciseId = 2, prWeight = 45f, latestWeight = 25f)
+)

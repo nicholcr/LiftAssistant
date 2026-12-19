@@ -61,27 +61,35 @@ class ExerciseFormViewModel(
                 name = exerciseWithCategories.exercise.name,
                 isBodyweight = exerciseWithCategories.exercise.isBodyweight,
                 selectedCategories = exerciseWithCategories.categories,
-                prWeight = exerciseWithCategories.exercise.prWeight,
-                latestWeight = exerciseWithCategories.exercise.latestWeight,
                 isValid = true
             )
         }
     }
 
     fun updateFormState(newState: ExerciseFormState) {
-        formState = newState.copy(isValid = validateInput(newState))
+        val nameTakenBy = newState.nameTakenBy.takeIf { newState.name == formState.name }
+        formState = newState.copy(isValid = validateInput(newState), nameTakenBy = nameTakenBy)
     }
 
     private fun validateInput(state: ExerciseFormState): Boolean {
         return state.name.isNotBlank()
     }
 
-    suspend fun saveExercise() {
-        if (!validateInput(formState)) return
-        saveExerciseUseCase(
+    /** Saves the exercise and returns true, or returns false and shows why it can't be saved. */
+    suspend fun saveExercise(): Boolean {
+        if (!validateInput(formState)) return false
+        val result = saveExerciseUseCase(
             formState.toExercise(id = exerciseId ?: 0),
             formState.selectedCategories.map { it.id }
         )
+        return when (result) {
+            is SaveExercise.Result.Saved -> true
+            is SaveExercise.Result.NameTaken -> {
+                formState = formState.copy(nameTakenBy = result.existingName)
+                false
+            }
+            SaveExercise.Result.BlankName -> false
+        }
     }
 
     suspend fun addCategory(name: String) {

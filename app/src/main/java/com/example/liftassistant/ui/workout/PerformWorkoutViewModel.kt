@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.Exercise
+import com.example.liftassistant.data.ExerciseStats
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.RoutineSlot
 import com.example.liftassistant.data.Workout
@@ -15,6 +16,7 @@ import com.example.liftassistant.data.repos.WorkoutExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
 import com.example.liftassistant.data.repos.WorkoutSetRepository
 import com.example.liftassistant.domain.workout.DeleteSet
+import com.example.liftassistant.domain.workout.EndWorkout
 import com.example.liftassistant.domain.workout.QuickAddExercise
 import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
 import com.example.liftassistant.domain.workout.ResolveFlexibleSlot
@@ -26,14 +28,15 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Date
 
 data class WorkoutExerciseItem(
     val workoutExercise: WorkoutExercise,
     val exercise: Exercise,
     val categories: List<String> = emptyList(),
     val sets: List<WorkoutSet> = emptyList(),
-    val setScheme: String? = null
+    val setScheme: String? = null,
+    /** PR and latest weight from finished workouts; null if the exercise has no history. */
+    val stats: ExerciseStats? = null
 )
 
 data class UnresolvedSlotItem(
@@ -64,12 +67,19 @@ class PerformWorkoutViewModel(
     private val quickAdd: QuickAddExercise,
     private val deleteSetUseCase: DeleteSet,
     private val reorderWorkoutExercises: ReorderWorkoutExercises,
+    private val endWorkoutUseCase: EndWorkout,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val workoutId: Int? = savedStateHandle.get<Int>(PerformWorkoutDestination.workoutIdArg)
     private val routineId: Int? = savedStateHandle.get<Int>(PerformWorkoutDestination.routineIdArg)
         ?.takeIf { it != -1 }
+
+    /**
+     * PR and latest weight per exercise. Read once: they only change when a workout ends, so
+     * nothing typed during this workout can move them (R-WT-2).
+     */
+    private var statsByExercise: Map<Int, ExerciseStats> = emptyMap()
 
     private val _uiState = MutableStateFlow(PerformWorkoutUiState())
     val uiState: StateFlow<PerformWorkoutUiState> = _uiState.asStateFlow()
@@ -81,6 +91,7 @@ class PerformWorkoutViewModel(
     }
 
     private suspend fun loadExistingWorkout(id: Int) {
+        statsByExercise = exerciseRepository.getExerciseStatsStream().first()
         val workout = workoutRepository.getWorkoutStream(id)
             .filterNotNull()
             .first()
@@ -142,15 +153,17 @@ class PerformWorkoutViewModel(
         val sets = workoutSetRepository
             .getSetsForWorkoutExerciseStream(workoutExercise.id)
             .first()
-        val setScheme = workoutExercise.routineSlotId?.let { slotId ->
-            routineSlotRepository.getRoutineSlotStream(slotId).first()?.setScheme
-        }
+        val setScheme = workoutExercise.setScheme
+            ?: workoutExercise.routineSlotId?.let { slotId ->
+                routineSlotRepository.getRoutineSlotStream(slotId).first()?.setScheme
+            }
         return WorkoutExerciseItem(
             workoutExercise = workoutExercise,
             exercise = exerciseWithCategories.exercise,
             categories = exerciseWithCategories.categories.map { it.name },
             sets = sets,
-            setScheme = setScheme
+            setScheme = setScheme,
+            stats = statsByExercise[exerciseId]
         )
     }
 
@@ -172,7 +185,8 @@ class PerformWorkoutViewModel(
                             id = workoutExerciseId.toInt()
                         ),
                         exercise = exerciseWithCategories.exercise,
-                        categories = exerciseWithCategories.categories.map { it.name }
+                        categories = exerciseWithCategories.categories.map { it.name },
+                        stats = statsByExercise[exerciseWithCategories.exercise.id]
                     )
                 )
             }
@@ -189,7 +203,8 @@ class PerformWorkoutViewModel(
                     exerciseItems = current.exerciseItems + WorkoutExerciseItem(
                         workoutExercise = result.workoutExercise,
                         exercise = result.exercise.exercise,
-                        categories = result.exercise.categories.map { it.name }
+                        categories = result.exercise.categories.map { it.name },
+                        stats = statsByExercise[result.exercise.exercise.id]
                     )
                 )
             }
@@ -243,7 +258,6 @@ class PerformWorkoutViewModel(
                     }
                 )
             }
-            updateExerciseWeights(updatedSet)
         }
     }
 
@@ -286,7 +300,7 @@ class PerformWorkoutViewModel(
         viewModelScope.launch {
             val workoutId = _uiState.value.workout?.id ?: return@launch
             _uiState.update { it.copy(isSaving = true) }
-            workoutRepository.setEndTime(workoutId, Date())
+            endWorkoutUseCase(workoutId)
             _uiState.update { it.copy(isSaving = false, isComplete = true) }
         }
     }
@@ -314,7 +328,8 @@ class PerformWorkoutViewModel(
                 exercise = exerciseWithCategories.exercise,
                 categories = exerciseWithCategories.categories.map { it.name },
                 sets = sets,
-                setScheme = unresolvedSlot.routineSlot.setScheme
+                setScheme = unresolvedSlot.routineSlot.setScheme,
+                stats = statsByExercise[exerciseWithCategories.exercise.id]
             )
             _uiState.update { state ->
                 state.copy(
@@ -322,32 +337,6 @@ class PerformWorkoutViewModel(
                         state.exerciseItems, newItem
                     ) { it.workoutExercise.order },
                     unresolvedSlots = state.unresolvedSlots - unresolvedSlot
-                )
-            }
-        }
-    }
-
-    private suspend fun updateExerciseWeights(updatedSet: WorkoutSet) {
-        val exerciseItem = _uiState.value.exerciseItems
-            .find { it.workoutExercise.id == updatedSet.workoutExerciseId }
-            ?: return
-        val exercise = exerciseItem.exercise
-        val allWeights = exerciseItem.sets.map { it.weight }
-        val newPr = allWeights.maxOrNull() ?: 0f
-        val newLatest = updatedSet.weight
-        if (newPr > exercise.prWeight || newLatest != exercise.latestWeight) {
-            val updatedExercise = exercise.copy(
-                prWeight = maxOf(newPr, exercise.prWeight),
-                latestWeight = newLatest
-            )
-            exerciseRepository.updateExercise(updatedExercise)
-            _uiState.update { state ->
-                state.copy(
-                    exerciseItems = state.exerciseItems.map { item ->
-                        if (item.workoutExercise.id == updatedSet.workoutExerciseId) {
-                            item.copy(exercise = updatedExercise)
-                        } else item
-                    }
                 )
             }
         }

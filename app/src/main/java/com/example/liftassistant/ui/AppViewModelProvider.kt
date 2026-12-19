@@ -31,7 +31,8 @@ object AppViewModelProvider {
         initializer {
             ExerciseListViewModel(
                 liftAssistantApplication().container.exerciseRepository,
-                liftAssistantApplication().container.categoryRepository
+                liftAssistantApplication().container.categoryRepository,
+                liftAssistantApplication().container.deleteExercise
             )
         }
         initializer {
@@ -81,6 +82,7 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.quickAddExercise,
                 liftAssistantApplication().container.deleteSet,
                 liftAssistantApplication().container.reorderWorkoutExercises,
+                liftAssistantApplication().container.endWorkout,
                 this.createSavedStateHandle()
             )
         }

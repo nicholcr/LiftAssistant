@@ -1,0 +1,53 @@
+package com.example.liftassistant.domain.workout
+
+import com.example.liftassistant.data.repos.ExerciseRepository
+import com.example.liftassistant.data.repos.RoutineSlotRepository
+import com.example.liftassistant.data.repos.WorkoutExerciseRepository
+import com.example.liftassistant.data.repos.WorkoutRepository
+import com.example.liftassistant.data.repos.WorkoutSetRepository
+import com.example.liftassistant.domain.TransactionRunner
+import java.util.Date
+
+/**
+ * Ends a workout, in one transaction:
+ * - sets its end time, which is what lets its sets count towards PR and latest weight (R-WT-2);
+ * - marks the sets the user filled in as completed (see WorkoutSet.isFilledIn);
+ * - copies each routine slot's set scheme onto its workout exercise, so later routine edits
+ *   don't change this workout (R-RT-7).
+ *
+ * Ending a workout that has already ended does nothing.
+ */
+class EndWorkout(
+    private val workoutRepository: WorkoutRepository,
+    private val workoutExerciseRepository: WorkoutExerciseRepository,
+    private val workoutSetRepository: WorkoutSetRepository,
+    private val exerciseRepository: ExerciseRepository,
+    private val routineSlotRepository: RoutineSlotRepository,
+    private val transactionRunner: TransactionRunner,
+    private val now: () -> Date = { Date() }
+) {
+    suspend operator fun invoke(workoutId: Int) = transactionRunner.run {
+        val workout = workoutRepository.findWorkout(workoutId) ?: return@run
+        if (!workout.isInProgress) return@run
+        val endedAt = now()
+
+        workoutExerciseRepository.findExercisesForWorkout(workoutId).forEach { workoutExercise ->
+            val slotScheme = workoutExercise.routineSlotId
+                ?.let { routineSlotRepository.findRoutineSlot(it) }
+                ?.setScheme
+            if (workoutExercise.setScheme == null && slotScheme != null) {
+                workoutExerciseRepository.updateWorkoutExercise(
+                    workoutExercise.copy(setScheme = slotScheme)
+                )
+            }
+
+            val exerciseId = workoutExercise.exerciseId ?: return@forEach
+            val isBodyweight = exerciseRepository.findExerciseWithCategories(exerciseId)
+                ?.exercise?.isBodyweight ?: false
+            workoutSetRepository.findSetsForWorkoutExercise(workoutExercise.id)
+                .filter { !it.isCompleted && it.isFilledIn(isBodyweight) }
+                .forEach { workoutSetRepository.updateWorkoutSet(it.copy(completedAt = endedAt)) }
+        }
+        workoutRepository.setEndTime(workoutId, endedAt)
+    }
+}

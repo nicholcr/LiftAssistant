@@ -31,4 +31,6 @@ class OfflineWorkoutRepository(private val workoutDao: WorkoutDao) : WorkoutRepo
         workoutDao.setEndTime(workoutId, endTime.time)
 
     override suspend fun findInProgressWorkout(): Workout? = workoutDao.findInProgressWorkout()
+
+    override suspend fun findWorkout(id: Int): Workout? = workoutDao.findWorkout(id)
 }

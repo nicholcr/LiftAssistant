@@ -25,7 +25,7 @@ class SetSchemeTest {
 
     @Test
     fun usesLowerBoundOfRepRange() {
-        assertEquals(List(3) { PlannedSet(reps = 8) }, SetScheme.parse("3x8-12"))
+        assertEquals(List(3) { PlannedSet(reps = 8, repsMax = 12) }, SetScheme.parse("3x8-12"))
     }
 
     @Test

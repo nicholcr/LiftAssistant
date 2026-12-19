@@ -7,14 +7,17 @@ import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
+import com.example.liftassistant.domain.exercise.DeleteExercise
 import com.example.liftassistant.domain.exercise.RenameCategory
 import com.example.liftassistant.domain.exercise.SaveExercise
 import com.example.liftassistant.domain.routine.SaveRoutine
 import com.example.liftassistant.domain.workout.DeleteSet
+import com.example.liftassistant.domain.workout.EndWorkout
 import com.example.liftassistant.domain.workout.QuickAddExercise
 import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
 import com.example.liftassistant.domain.workout.ResolveFlexibleSlot
 import com.example.liftassistant.domain.workout.StartWorkout
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -79,7 +82,8 @@ class UseCaseTest {
         val exercises = store.tables.workoutExercises.values.sortedBy { it.order }
         assertEquals(listOf(bench, null), exercises.map { it.exerciseId })
         val sets = store.tables.sets.values.sortedBy { it.order }
-        assertEquals(listOf(5, 5, 5), sets.map { it.reps })
+        assertEquals(listOf(0, 0, 0), sets.map { it.reps })
+        assertEquals(listOf(5, 5, 5), sets.map { it.targetReps })
         assertEquals(listOf(false, false, true), sets.map { it.isAmrap })
         assertTrue(sets.all { it.workoutExerciseId == exercises[0].id })
         assertEquals(1, tx.runs)
@@ -118,7 +122,8 @@ class UseCaseTest {
 
         assertEquals(press, store.tables.workoutExercises.getValue(placeholder).exerciseId)
         assertEquals(listOf(0, 1, 2), sets.map { it.order })
-        assertEquals(listOf(8, 8, 8), sets.map { it.reps })
+        assertEquals(listOf(8, 8, 8), sets.map { it.targetReps })
+        assertEquals(listOf(12, 12, 12), sets.map { it.targetRepsMax })
     }
 
     // QuickAddExercise
@@ -133,6 +138,18 @@ class UseCaseTest {
         assertEquals(7, stored.workoutId)
         assertEquals(result.exercise.exercise.id, stored.exerciseId)
         assertEquals(3, stored.order)
+    }
+
+    @Test
+    fun quickAddReusesAnExerciseWithTheSameName() = runTest {
+        val dips = store.exercises.insertExercise(Exercise(name = "Dips")).toInt()
+
+        val result = QuickAddExercise(store.exercises, store.workoutExercises, tx)(
+            workoutId = 7, name = "dips ", order = 0
+        )
+
+        assertEquals(dips, result.exercise.exercise.id)
+        assertEquals(1, store.tables.exercises.size)
     }
 
     @Test
@@ -233,20 +250,135 @@ class UseCaseTest {
 
     // SaveExercise
 
+    private suspend fun saveExercise(exercise: Exercise, categoryIds: List<Int> = emptyList()) =
+        SaveExercise(store.exercises, tx)(exercise, categoryIds)
+
+    private suspend fun saveNew(name: String, categoryIds: List<Int> = emptyList()): Int =
+        (saveExercise(Exercise(name = name), categoryIds) as SaveExercise.Result.Saved).id
+
     @Test
     fun savingANewExerciseLinksItsCategories() = runTest {
-        val id = SaveExercise(store.exercises, tx)(Exercise(name = "Row"), listOf(3, 4, 3))
+        val id = saveNew("Row", listOf(3, 4, 3))
         assertEquals(setOf(3, 4), store.tables.exerciseCategories.filter { it.exerciseId == id }.map { it.categoryId }.toSet())
     }
 
     @Test
     fun savingAnExistingExerciseReplacesItsCategories() = runTest {
-        val id = SaveExercise(store.exercises, tx)(Exercise(name = "Row"), listOf(3, 4))
+        val id = saveNew("Row", listOf(3, 4))
 
-        SaveExercise(store.exercises, tx)(Exercise(id = id, name = "Barbell Row"), listOf(5))
+        saveExercise(Exercise(id = id, name = "Barbell Row"), listOf(5))
 
         assertEquals("Barbell Row", store.tables.exercises.getValue(id).name)
         assertEquals(listOf(5), store.tables.exerciseCategories.map { it.categoryId })
+    }
+
+    @Test
+    fun aNameAnotherExerciseHasIsRefused() = runTest {
+        saveNew("Bench Press")
+
+        val result = saveExercise(Exercise(name = " bench press "))
+
+        assertEquals(SaveExercise.Result.NameTaken("Bench Press"), result)
+        assertEquals(1, store.tables.exercises.size)
+    }
+
+    @Test
+    fun anExerciseCanKeepItsOwnNameWithDifferentCase() = runTest {
+        val id = saveNew("Bench Press")
+
+        val result = saveExercise(Exercise(id = id, name = "Bench press"))
+
+        assertEquals(SaveExercise.Result.Saved(id), result)
+        assertEquals("Bench press", store.tables.exercises.getValue(id).name)
+    }
+
+    @Test
+    fun aBlankExerciseNameIsRefused() = runTest {
+        assertEquals(SaveExercise.Result.BlankName, saveExercise(Exercise(name = "  ")))
+    }
+
+    // DeleteExercise
+
+    private val deletedAt = Date(42_000)
+    private fun deleteExercise() = DeleteExercise(store.exercises, tx, now = { deletedAt })
+
+    @Test
+    fun deletingAnUnusedExerciseRemovesIt() = runTest {
+        val id = saveNew("Row")
+
+        val outcome = deleteExercise()(store.tables.exercises.getValue(id))
+
+        assertEquals(DeleteExercise.Outcome.DELETED, outcome)
+        assertTrue(store.tables.exercises.isEmpty())
+    }
+
+    @Test
+    fun deletingAnExerciseWithHistoryArchivesItAndFreesItsName() = runTest {
+        val id = saveNew("Row")
+        store.workoutExercises.insertWorkoutExercise(WorkoutExercise(workoutId = 1, exerciseId = id, order = 0))
+
+        val outcome = deleteExercise()(store.tables.exercises.getValue(id))
+
+        assertEquals(DeleteExercise.Outcome.ARCHIVED, outcome)
+        val archived = store.tables.exercises.getValue(id)
+        assertEquals(deletedAt, archived.archivedAt)
+        assertNull(archived.nameKey)
+        assertTrue(store.exercises.getAllExercisesWithCategoriesStream().first().isEmpty())
+        assertTrue(saveExercise(Exercise(name = "Row")) is SaveExercise.Result.Saved)
+    }
+
+    // EndWorkout
+
+    private val endedAt = Date(99_000)
+    private fun endWorkout() = EndWorkout(
+        store.workouts, store.workoutExercises, store.sets, store.exercises, store.slots, tx,
+        now = { endedAt }
+    )
+
+    @Test
+    fun endingAWorkoutMarksFilledInSetsAndSnapshotsSchemes() = runTest {
+        val (routineId, _) = upperRoutine()
+        val pullUp = store.exercises.insertExercise(Exercise(name = "Pull-up", isBodyweight = true)).toInt()
+        val workoutId = startWorkout()(routineId)
+        val benchWe = store.tables.workoutExercises.values.first { it.exerciseId != null }
+        val pullUpWe = store.workoutExercises.insertWorkoutExercise(
+            WorkoutExercise(workoutId = workoutId, exerciseId = pullUp, order = 2)
+        ).toInt()
+        val benchSets = store.tables.sets.values.filter { it.workoutExerciseId == benchWe.id }.sortedBy { it.order }
+        store.sets.updateWorkoutSet(benchSets[0].copy(reps = 5, weight = 185f))
+        store.sets.updateWorkoutSet(benchSets[1].copy(reps = 5)) // no weight: not filled in
+        store.sets.insertWorkoutSet(WorkoutSet(workoutExerciseId = pullUpWe, order = 0, reps = 8, weight = 0f))
+
+        endWorkout()(workoutId)
+
+        assertEquals(endedAt, store.tables.workouts.getValue(workoutId).endTime)
+        val completed = store.tables.sets.values.filter { it.isCompleted }
+        assertEquals(setOf(benchSets[0].id, completed.first { it.workoutExerciseId == pullUpWe }.id), completed.map { it.id }.toSet())
+        assertTrue(completed.all { it.completedAt == endedAt })
+        val schemes = store.tables.workoutExercises.values.sortedBy { it.order }.map { it.setScheme }
+        assertEquals(listOf("2x5, 1x5+", "3x8-12", null), schemes)
+    }
+
+    @Test
+    fun endingAFinishedWorkoutChangesNothing() = runTest {
+        val workoutId = store.workouts.insertWorkout(Workout(name = "Done", endTime = Date(1_000))).toInt()
+        val before = store.tables
+
+        endWorkout()(workoutId)
+
+        assertEquals(before, store.tables)
+    }
+
+    @Test
+    fun endWorkoutRollsBackWhenAWriteFails() = runTest {
+        val (routineId, _) = upperRoutine()
+        val workoutId = startWorkout()(routineId)
+        val before = store.tables
+        store.failOnWrite = "setEndTime"
+
+        assertThrows<IllegalStateException> { endWorkout()(workoutId) }
+
+        assertEquals(before, store.tables)
     }
 
     // RenameCategory

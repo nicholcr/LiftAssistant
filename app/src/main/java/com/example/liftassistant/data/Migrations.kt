@@ -49,7 +49,89 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+/**
+ * Schema v4:
+ * - exercises: PR and latest weight are no longer stored (they are computed from finished
+ *   workouts). New `nameKey` (unique, trimmed lower-case name; null when archived) and
+ *   `archivedAt`. Existing names are trimmed, and names that clash get " (2)", " (3)"... added
+ *   so the unique index can be built.
+ * - workout_sets: new `completedAt`, `targetReps`, `targetRepsMax`. Sets in finished workouts
+ *   that were filled in (reps, and a weight unless bodyweight) are marked completed at the
+ *   workout's end time. Rep targets are left empty for old sets.
+ * - workout_exercises: new `setScheme`, copied from the routine slot for finished workouts.
+ */
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE `exercises_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`name` TEXT NOT NULL, `isBodyweight` INTEGER NOT NULL, `nameKey` TEXT, " +
+                "`archivedAt` INTEGER)"
+        )
+        db.execSQL(
+            "INSERT INTO `exercises_new` (`id`, `name`, `isBodyweight`) " +
+                "SELECT `id`, `name`, `isBodyweight` FROM `exercises`"
+        )
+        db.execSQL("DROP TABLE `exercises`")
+        db.execSQL("ALTER TABLE `exercises_new` RENAME TO `exercises`")
+        fillExerciseNameKeys(db)
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_exercises_nameKey` ON `exercises` (`nameKey`)")
+
+        db.execSQL("ALTER TABLE `workout_sets` ADD COLUMN `completedAt` INTEGER")
+        db.execSQL("ALTER TABLE `workout_sets` ADD COLUMN `targetReps` INTEGER")
+        db.execSQL("ALTER TABLE `workout_sets` ADD COLUMN `targetRepsMax` INTEGER")
+        db.execSQL(
+            """
+            UPDATE `workout_sets` SET `completedAt` = (
+                SELECT w.`endTime` FROM `workout_exercises` we
+                INNER JOIN `workouts` w ON we.`workoutId` = w.`id`
+                WHERE we.`id` = `workout_sets`.`workoutExerciseId`
+            )
+            WHERE `reps` > 0 AND `workoutExerciseId` IN (
+                SELECT we.`id` FROM `workout_exercises` we
+                INNER JOIN `workouts` w ON we.`workoutId` = w.`id`
+                INNER JOIN `exercises` e ON we.`exerciseId` = e.`id`
+                WHERE w.`endTime` IS NOT NULL
+                    AND (e.`isBodyweight` = 1 OR `workout_sets`.`weight` != 0)
+            )
+            """
+        )
+
+        db.execSQL("ALTER TABLE `workout_exercises` ADD COLUMN `setScheme` TEXT")
+        db.execSQL(
+            """
+            UPDATE `workout_exercises` SET `setScheme` = (
+                SELECT rs.`setScheme` FROM `routine_slots` rs WHERE rs.`id` = `workout_exercises`.`routineSlotId`
+            )
+            WHERE `routineSlotId` IS NOT NULL
+                AND `workoutId` IN (SELECT `id` FROM `workouts` WHERE `endTime` IS NOT NULL)
+            """
+        )
+    }
+
+    /** Trims names and fills `nameKey`, renaming clashes so every key is unique. */
+    private fun fillExerciseNameKeys(db: SupportSQLiteDatabase) {
+        val rows = mutableListOf<Pair<Int, String>>()
+        db.query("SELECT `id`, `name` FROM `exercises` ORDER BY `id`").use { cursor ->
+            while (cursor.moveToNext()) rows += cursor.getInt(0) to cursor.getString(1)
+        }
+        val taken = mutableSetOf<String>()
+        rows.forEach { (id, rawName) ->
+            val base = rawName.trim()
+            var name = base
+            var suffix = 2
+            while (!taken.add(exerciseNameKey(name))) {
+                name = "$base (${suffix++})"
+            }
+            db.execSQL(
+                "UPDATE `exercises` SET `name` = ?, `nameKey` = ? WHERE `id` = ?",
+                arrayOf<Any>(name, exerciseNameKey(name), id)
+            )
+        }
+    }
+}
+
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2,
-    MIGRATION_2_3
+    MIGRATION_2_3,
+    MIGRATION_3_4
 )

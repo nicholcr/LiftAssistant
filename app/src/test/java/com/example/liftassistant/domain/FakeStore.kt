@@ -3,6 +3,7 @@ package com.example.liftassistant.domain
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseCategory
+import com.example.liftassistant.data.ExerciseStats
 import com.example.liftassistant.data.ExerciseUsage
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.RoutineSlot
@@ -10,6 +11,7 @@ import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
+import com.example.liftassistant.data.exerciseNameKey
 import com.example.liftassistant.data.repos.CategoryRepository
 import com.example.liftassistant.data.repos.ExerciseRepository
 import com.example.liftassistant.data.repos.RoutineSlotRepository
@@ -95,14 +97,18 @@ class FakeStore {
     }
 
     val exercises = object : ExerciseRepository {
-        override fun getAllExercisesWithCategoriesStream() = flowOf(tables.exercises.values.map(::withCategories))
+        private fun active() = tables.exercises.values.filter { !it.isArchived }
+        override fun getAllExercisesWithCategoriesStream() = flowOf(active().map(::withCategories))
         override fun getExerciseWithCategoriesStream(id: Int) = flowOf(tables.exercises[id]?.let(::withCategories))
         override fun getExercisesWithCategoriesByCategoryNameStream(categoryName: String) =
-            flowOf(tables.exercises.values.map(::withCategories).filter { e -> e.categories.any { it.name == categoryName } })
-        override fun getPrWeightForExerciseStream(exerciseId: Int): Flow<Float?> = flowOf(null)
-        override fun getLatestWeightForExerciseStream(exerciseId: Int): Flow<Float?> = flowOf(null)
+            flowOf(active().map(::withCategories).filter { e -> e.categories.any { it.name == categoryName } })
+        override fun getExerciseStatsStream(): Flow<Map<Int, ExerciseStats>> = flowOf(emptyMap())
         override suspend fun insertExercise(exercise: Exercise): Long {
-            val (id, row) = idOr(exercise.id, { exercise.copy(id = it) }, exercise)
+            val normalized = exercise.normalized()
+            check(normalized.nameKey == null || active().none { it.nameKey == normalized.nameKey }) {
+                "unique nameKey"
+            }
+            val (id, row) = idOr(normalized.id, { normalized.copy(id = it) }, normalized)
             write("insertExercise") { copy(exercises = exercises + (id to row)) }
             return id.toLong()
         }
@@ -113,17 +119,15 @@ class FakeStore {
         override suspend fun deleteAllCategoriesForExercise(exerciseId: Int) =
             write("deleteAllCategoriesForExercise") { copy(exerciseCategories = exerciseCategories.filterNot { it.exerciseId == exerciseId }.toSet()) }
         override suspend fun updateExercise(exercise: Exercise) =
-            write("updateExercise") { copy(exercises = exercises + (exercise.id to exercise)) }
+            write("updateExercise") { copy(exercises = exercises + (exercise.id to exercise.normalized())) }
         override suspend fun deleteExercise(exercise: Exercise) =
             write("deleteExercise") { copy(exercises = exercises - exercise.id) }
-        override suspend fun deleteExerciseIfUnused(exercise: Exercise): ExerciseUsage {
-            val usage = ExerciseUsage(
-                workoutCount = tables.workoutExercises.values.filter { it.exerciseId == exercise.id }.map { it.workoutId }.distinct().size,
-                routineCount = tables.slots.values.filter { it.fixedExerciseId == exercise.id }.map { it.routineId }.distinct().size
-            )
-            if (!usage.isInUse) deleteExercise(exercise)
-            return usage
-        }
+        override suspend fun findExerciseUsage(exerciseId: Int) = ExerciseUsage(
+            workoutCount = tables.workoutExercises.values.filter { it.exerciseId == exerciseId }.map { it.workoutId }.distinct().size,
+            routineCount = tables.slots.values.filter { it.fixedExerciseId == exerciseId }.map { it.routineId }.distinct().size
+        )
+        override suspend fun findActiveExerciseByName(name: String) =
+            active().firstOrNull { it.nameKey == exerciseNameKey(name) }
         override suspend fun findExerciseWithCategories(id: Int) = tables.exercises[id]?.let(::withCategories)
     }
 
@@ -170,6 +174,7 @@ class FakeStore {
         override suspend fun getAllSlotsWithCategoryLabel(categoryLabel: String) =
             tables.slots.values.filter { it.categoryLabel == categoryLabel }
         override suspend fun findSlotsForRoutine(routineId: Int) = ordered(routineId)
+        override suspend fun findRoutineSlot(id: Int) = tables.slots[id]
     }
 
     val workouts = object : WorkoutRepository {
@@ -187,6 +192,7 @@ class FakeStore {
         override suspend fun setEndTime(workoutId: Int, endTime: Date) =
             write("setEndTime") { copy(workouts = workouts + (workoutId to workouts.getValue(workoutId).copy(endTime = endTime))) }
         override suspend fun findInProgressWorkout() = tables.workouts.values.firstOrNull { it.endTime == null }
+        override suspend fun findWorkout(id: Int) = tables.workouts[id]
     }
 
     val workoutExercises = object : WorkoutExerciseRepository {
@@ -207,6 +213,8 @@ class FakeStore {
             }
         override suspend fun deleteWorkoutExercise(workoutExercise: WorkoutExercise) =
             write("deleteWorkoutExercise") { copy(workoutExercises = workoutExercises - workoutExercise.id) }
+        override suspend fun findExercisesForWorkout(workoutId: Int) =
+            tables.workoutExercises.values.filter { it.workoutId == workoutId }.sortedWith(compareBy({ it.order }, { it.id }))
     }
 
     val sets = object : WorkoutSetRepository {

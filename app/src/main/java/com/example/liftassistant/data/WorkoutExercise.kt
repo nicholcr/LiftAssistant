@@ -37,5 +37,11 @@ data class WorkoutExercise(
     val workoutId: Int,
     val exerciseId: Int?,
     val order: Int,
-    val routineSlotId: Int? = null
+    val routineSlotId: Int? = null,
+    /**
+     * The routine slot's set scheme, copied when the workout ends so later routine edits don't
+     * change past workouts (R-RT-7). Null while the workout is in progress (read the slot then)
+     * and for exercises added outside a routine.
+     */
+    val setScheme: String? = null
 )
