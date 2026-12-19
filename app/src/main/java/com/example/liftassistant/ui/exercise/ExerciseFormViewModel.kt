@@ -18,21 +18,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class EditExerciseViewModel(
+/**
+ * Backs both the add and the edit exercise screens. With an exercise id in the navigation
+ * arguments it loads that exercise and saves changes to it; without one it creates a new exercise.
+ */
+class ExerciseFormViewModel(
     private val exerciseRepository: ExerciseRepository,
     private val categoryRepository: CategoryRepository,
     private val saveExerciseUseCase: SaveExercise,
     private val renameCategoryUseCase: RenameCategory,
-    private val savedStateHandle: SavedStateHandle
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     companion object {
         private const val TIMEOUT_MILLIS = 5_000L
     }
 
-    private val exerciseId: Int = checkNotNull(
-        savedStateHandle[EditExerciseDestination.exerciseIdArg]
-    )
+    private val exerciseId: Int? = savedStateHandle[EditExerciseDestination.exerciseIdArg]
 
     var formState by mutableStateOf(ExerciseFormState())
         private set
@@ -46,6 +48,10 @@ class EditExerciseViewModel(
             )
 
     init {
+        if (exerciseId != null) loadExercise(exerciseId)
+    }
+
+    private fun loadExercise(exerciseId: Int) {
         viewModelScope.launch {
             val exerciseWithCategories = exerciseRepository
                 .getExerciseWithCategoriesStream(exerciseId)
@@ -73,7 +79,7 @@ class EditExerciseViewModel(
     suspend fun saveExercise() {
         if (!validateInput(formState)) return
         saveExerciseUseCase(
-            formState.toExercise(id = exerciseId),
+            formState.toExercise(id = exerciseId ?: 0),
             formState.selectedCategories.map { it.id }
         )
     }

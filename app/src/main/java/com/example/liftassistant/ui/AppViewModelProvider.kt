@@ -7,8 +7,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.liftassistant.LiftAssistantApplication
-import com.example.liftassistant.ui.exercise.AddExerciseViewModel
-import com.example.liftassistant.ui.exercise.EditExerciseViewModel
+import com.example.liftassistant.ui.exercise.ExerciseFormViewModel
 import com.example.liftassistant.ui.exercise.ExerciseListViewModel
 import com.example.liftassistant.ui.home.HomeViewModel
 import com.example.liftassistant.ui.workout.PerformWorkoutViewModel
@@ -37,14 +36,7 @@ object AppViewModelProvider {
             )
         }
         initializer {
-            AddExerciseViewModel(
-                liftAssistantApplication().container.categoryRepository,
-                liftAssistantApplication().container.saveExercise,
-                liftAssistantApplication().container.renameCategory
-            )
-        }
-        initializer {
-            EditExerciseViewModel(
+            ExerciseFormViewModel(
                 liftAssistantApplication().container.exerciseRepository,
                 liftAssistantApplication().container.categoryRepository,
                 liftAssistantApplication().container.saveExercise,
