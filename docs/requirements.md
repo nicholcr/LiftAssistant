@@ -129,38 +129,44 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
 
 ### 6.1 Exercise card during a workout (proposed, under review)
 
-Goal: at a glance, show what weight to start with, and flag a new PR as soon as a set is
-done, without letting a typo become a PR.
+Goal: at a glance, show how the last session went and whether to go up, stay or go down,
+and flag a new PR as soon as a set is done, without letting a typo become a PR.
 
 ```
-Bench Press                                   PR 185 lb
-3x8-12 · Last time: 155 × 12, 12, 12
-▲ Go heavier: try 160 lb
-──────────────────────────────────────────────
-Set   Weight    Reps
-1     [160]     [  ]      ○   (tap ○ to mark the set done)
-2     [160]     [  ]      ○
-3     [160]     [  ]      ○
+Bench Press                                     PR 185 lb
+3x8-12      ▲ Increase weight  (155 lb: 12, 12)
+────────────────────────────────────────────────────────
+Set   Last time    Weight    Reps
+1     135 × 12     [135]     [  ]    [ Mark complete ]
+2     155 × 12     [155]     [  ]    [ Mark complete ]
+3     155 × 12     [155]     [  ]    [ Mark complete ]
 ```
 
-- P-CARD-1: A "Last time" line shows the weight and reps of every set from the last
-  finished workout with this exercise.
-- P-CARD-2: A recommendation line, with an icon, a word and a color (not color alone):
-  - ▲ **Go heavier** (every set hit the top of the range): try last weight + increment.
-  - ● **Repeat** (every set hit at least the bottom): stay at the same weight.
-  - ▼ **Missed** (a set fell below the bottom): stay at the same weight.
-  - No line when there is no rep target or no history.
-- P-CARD-3: New sets are pre-filled with the recommended weight, so most of the time the
-  weight is not typed at all. Increment: **[Guess]** 5 lb, per exercise setting later.
-- P-CARD-4: A set is marked done with an explicit tap on its check button, instead of
-  being "logged" automatically when weight and reps are above 0.
-- P-CARD-5: When a set marked done beats the current PR, the set shows a PR badge right
-  away. The badge is provisional; the PR is saved when the workout ends (R-WT-2).
-- P-CARD-6: Typo guard. When a set marked done is far above the PR or the recommended
-  weight (**[Guess]** more than 25%), ask "1600 lb is 1415 lb above your PR. Is that
-  right?" before marking it done.
-- P-CARD-7: The end-workout dialog lists the new PRs so they can be checked before they
-  are saved.
+- P-CARD-1: Each set row shows "Last time": the weight and reps of the same set number
+  in the last finished workout with this exercise. This works when the weight changed
+  between sets. Extra rows beyond last time's count show nothing there.
+- P-CARD-2: Reference weight = the heaviest weight among last time's completed sets.
+  The recommendation only looks at sets done at that weight, so warm-ups, ramp-up sets
+  and back-off sets don't count.
+- P-CARD-3: Recommendation, shown as an icon, a word and a color (not color alone), with
+  the sets it is based on. It names a direction only, never a weight (decided):
+  - ▲ **Increase weight**: every set at the reference weight hit the top of the range.
+  - ● **Stay at this weight**: every set at the reference weight hit at least the bottom.
+  - ▼ **Decrease weight**: a set at the reference weight fell below the bottom.
+  - No recommendation when there is no rep target or no history.
+  - Example, mixed weights: 135×12, 145×12, 155×12 → reference 155, one set, 12 reps → Increase.
+  - Example: 155×12, 155×10, 155×7 → reference 155, a set below 8 → Decrease.
+- P-CARD-4: Each row's weight is pre-filled with that row's "Last time" weight (or the
+  previous row's weight for extra rows), so the weight is usually not typed.
+- P-CARD-5: Each set has a **Mark complete** button (decided). Only completed sets count
+  for PRs, history and recommendations. This replaces today's "logged when weight and
+  reps are above 0".
+- P-CARD-6: When a completed set beats the current PR, the set shows a PR badge right
+  away. The PR is saved only when the workout ends (R-WT-2).
+- P-CARD-7: Typo guard (decided, 25%): when a set being marked complete is more than 25%
+  above the PR or the reference weight, ask "1600 lb is 1415 lb above your PR. Is that
+  right?" first.
+- P-CARD-8: The end-workout dialog lists the new PRs so they can be checked before saving.
 
 ## 7. History
 
