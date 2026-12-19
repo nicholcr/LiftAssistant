@@ -7,16 +7,12 @@ import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutSet
-import com.example.liftassistant.data.repos.ExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
-import com.example.liftassistant.data.repos.WorkoutSetRepository
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class WorkoutSummaryExerciseItem(
@@ -31,12 +27,11 @@ data class WorkoutSummaryUiState(
     val isLoading: Boolean = true
 )
 
+/** The finished workout's summary, read live so edits made on the workout screen show up. */
 class WorkoutSummaryViewModel(
     private val workoutRepository: WorkoutRepository,
-    private val workoutExerciseRepository: WorkoutExerciseRepository,
-    private val workoutSetRepository: WorkoutSetRepository,
-    private val exerciseRepository: ExerciseRepository,
-    private val savedStateHandle: SavedStateHandle
+    workoutExerciseRepository: WorkoutExerciseRepository,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     companion object {
@@ -47,54 +42,31 @@ class WorkoutSummaryViewModel(
         savedStateHandle[WorkoutSummaryDestination.workoutIdArg]
     )
 
-    private val _uiState = MutableStateFlow(WorkoutSummaryUiState())
-    val uiState: StateFlow<WorkoutSummaryUiState> = _uiState.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            loadWorkoutSummary()
-        }
-    }
-
-    private suspend fun loadWorkoutSummary() {
-        val workout = workoutRepository
-            .getWorkoutStream(workoutId)
-            .filterNotNull()
-            .first()
-
-        val workoutExercises = workoutExerciseRepository
-            .getExercisesForWorkoutStream(workoutId)
-            .first()
-
-        val exerciseItems = workoutExercises.mapNotNull { workoutExercise ->
-            val exerciseId = workoutExercise.exerciseId ?: return@mapNotNull null
-            val exercise = exerciseRepository
-                .getExerciseWithCategoriesStream(exerciseId)
-                .filterNotNull()
-                .first()
-                .exercise
-            val sets = workoutSetRepository
-                .getSetsForWorkoutExerciseStream(workoutExercise.id)
-                .first()
-            WorkoutSummaryExerciseItem(
-                workoutExercise = workoutExercise,
-                exercise = exercise,
-                sets = sets
-            )
-        }
-
-        _uiState.update {
-            it.copy(
-                workout = workout,
-                exerciseItems = exerciseItems,
-                isLoading = false
-            )
-        }
-    }
+    val uiState: StateFlow<WorkoutSummaryUiState> = combine(
+        workoutRepository.getWorkoutStream(workoutId),
+        workoutExerciseRepository.getWorkoutExerciseDetailsStream(workoutId)
+    ) { workout, details ->
+        WorkoutSummaryUiState(
+            workout = workout,
+            exerciseItems = details.mapNotNull { detail ->
+                val exercise = detail.exercise ?: return@mapNotNull null
+                WorkoutSummaryExerciseItem(
+                    workoutExercise = detail.workoutExercise,
+                    exercise = exercise.exercise,
+                    sets = detail.orderedSets
+                )
+            },
+            isLoading = false
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(TIMEOUT_MILLIS),
+        initialValue = WorkoutSummaryUiState()
+    )
 
     fun deleteWorkout(onDeleted: () -> Unit) {
         viewModelScope.launch {
-            _uiState.value.workout?.let { workout ->
+            uiState.value.workout?.let { workout ->
                 workoutRepository.deleteWorkout(workout)
                 onDeleted()
             }

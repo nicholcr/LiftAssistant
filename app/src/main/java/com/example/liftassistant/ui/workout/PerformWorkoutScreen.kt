@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +48,8 @@ import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
+import com.example.liftassistant.data.Workout
+import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableItem
@@ -74,6 +77,8 @@ fun PerformWorkoutScreen(
     var elapsedSeconds by remember { mutableStateOf(0) }
     var showEndWorkoutDialog by remember { mutableStateOf(false) }
     var showAddExerciseDialog by remember { mutableStateOf(false) }
+    var showEditDetailsDialog by remember { mutableStateOf(false) }
+    val isEditing = uiState.isEditingFinishedWorkout
 
     LaunchedEffect(uiState.isComplete) {
         if (uiState.isComplete) {
@@ -82,7 +87,7 @@ fun PerformWorkoutScreen(
     }
 
     LaunchedEffect(uiState.workout) {
-        uiState.workout?.let { workout ->
+        uiState.workout?.takeIf { it.isInProgress }?.let { workout ->
             while (true) {
                 elapsedSeconds = ((Date().time - workout.date.time) / 1000).toInt()
                 delay(1000L)
@@ -103,7 +108,11 @@ fun PerformWorkoutScreen(
                         )
                         if (uiState.workout != null) {
                             Text(
-                                text = formatElapsedTime(elapsedSeconds),
+                                text = if (isEditing) {
+                                    uiState.workout?.let(::formatFinishedWorkoutTime).orEmpty()
+                                } else {
+                                    formatElapsedTime(elapsedSeconds)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -119,7 +128,17 @@ fun PerformWorkoutScreen(
                     }
                 },
                 actions = {
-                    TextButton(
+                    if (isEditing) {
+                        IconButton(onClick = { showEditDetailsDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.edit_workout)
+                            )
+                        }
+                        TextButton(onClick = navigateBack) {
+                            Text(stringResource(R.string.done))
+                        }
+                    } else TextButton(
                         onClick = { showEndWorkoutDialog = true },
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
@@ -136,7 +155,7 @@ fun PerformWorkoutScreen(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                RestTimerFab()
+                if (!isEditing) RestTimerFab()
                 AddExerciseFab(onClick = { showAddExerciseDialog = true })
             }
         }
@@ -172,6 +191,16 @@ fun PerformWorkoutScreen(
             },
             onDismiss = { showEndWorkoutDialog = false }
         )
+    }
+
+    if (showEditDetailsDialog) {
+        uiState.workout?.let { workout ->
+            EditWorkoutDetailsDialog(
+                workout = workout,
+                onSave = viewModel::updateDetails,
+                onDismiss = { showEditDetailsDialog = false }
+            )
+        }
     }
 
     if (showAddExerciseDialog) {
@@ -288,4 +317,11 @@ private fun formatElapsedTime(totalSeconds: Int): String {
     } else {
         "%02d:%02d".format(minutes, seconds)
     }
+}
+
+/** "Dec 19, 2026 · 1:05:00" for a finished workout's subtitle. */
+private fun formatFinishedWorkoutTime(workout: Workout): String {
+    val date = DateFormat.getDateInstance(DateFormat.MEDIUM).format(workout.date)
+    val end = workout.endTime ?: return date
+    return "$date · ${formatElapsedTime(((end.time - workout.date.time) / 1000).toInt())}"
 }

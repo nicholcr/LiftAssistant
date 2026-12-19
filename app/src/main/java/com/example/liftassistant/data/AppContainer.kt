@@ -27,6 +27,7 @@ import com.example.liftassistant.domain.workout.QuickAddExercise
 import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
 import com.example.liftassistant.domain.workout.ResolveFlexibleSlot
 import com.example.liftassistant.domain.workout.StartWorkout
+import com.example.liftassistant.domain.workout.UpdateWorkoutDetails
 
 interface AppContainer {
     val categoryRepository: CategoryRepository
@@ -48,6 +49,7 @@ interface AppContainer {
     val renameCategory: RenameCategory
     val deleteCategory: DeleteCategory
     val endWorkout: EndWorkout
+    val updateWorkoutDetails: UpdateWorkoutDetails
 }
 
 class AppDataContainer(private val context: Context) : AppContainer {
@@ -110,6 +112,7 @@ class AppDataContainer(private val context: Context) : AppContainer {
     }
     override val saveExercise by lazy { SaveExercise(exerciseRepository, transactionRunner) }
     override val deleteExercise by lazy { DeleteExercise(exerciseRepository, routineSlotRepository, transactionRunner) }
+    override val updateWorkoutDetails by lazy { UpdateWorkoutDetails(workoutRepository) }
     override val endWorkout by lazy {
         EndWorkout(
             workoutRepository,

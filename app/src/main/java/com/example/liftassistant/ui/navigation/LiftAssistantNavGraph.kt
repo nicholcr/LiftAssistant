@@ -145,7 +145,10 @@ fun LiftAssistantNavHost(
                 ) {
                     WorkoutSummaryScreen(
                         navigateBack = { navController.popBackStack() },
-                        onNavigateUp = { navController.navigateUp() }
+                        onNavigateUp = { navController.navigateUp() },
+                        navigateToEditWorkout = { workoutId ->
+                            navController.navigate("${PerformWorkoutDestination.route}/$workoutId")
+                        }
                     )
                 }
             }
