@@ -152,7 +152,8 @@ class MigrationTest {
         }
         db.query("SELECT slotId, categoryId FROM routine_slot_categories").use { c ->
             val rows = buildList { while (c.moveToNext()) add(c.getInt(0) to c.getInt(1)) }
-            assertEquals(listOf(2 to 1), rows)
+            // ' push ' and 'Push accessory' both name Push; nothing names Machine.
+            assertEquals(setOf(2 to 1, 3 to 1), rows.toSet())
         }
         db.query("SELECT routineSlotId FROM workout_exercises WHERE id = 1").use { c ->
             c.moveToFirst()

@@ -2,6 +2,7 @@ package com.example.liftassistant.data
 
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.util.Locale
 
 /*
  * Database migrations. To change the schema:
@@ -135,8 +136,8 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
  * - categories: new `isBuiltIn`, set for the default tags that still have their default name.
  * - routine_slots: `categoryLabel` becomes `name` (the flexible slot's display name).
  * - routine_slot_categories: new join table of flexible slots and their tags. Each flexible slot
- *   is linked to the tag whose name matches its old label, ignoring case and spaces. A label
- *   with no matching tag keeps its name and gets no tags (its picker shows every exercise).
+ *   is linked to the tags its old label names (see linkSlotsToTags). A label that names no tag
+ *   keeps its name and gets no tags (its picker shows every exercise).
  */
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -172,15 +173,42 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
             "CREATE INDEX IF NOT EXISTS `index_routine_slot_categories_categoryId` " +
                 "ON `routine_slot_categories` (`categoryId`)"
         )
-        db.execSQL(
-            """
-            INSERT OR IGNORE INTO `routine_slot_categories` (`slotId`, `categoryId`)
-            SELECT rs.`id`, c.`id` FROM `routine_slots` rs
-            INNER JOIN `categories` c ON LOWER(TRIM(c.`name`)) = LOWER(rs.`name`)
-            WHERE rs.`fixedExerciseId` IS NULL
-            """
-        )
+        linkSlotsToTags(db)
     }
+}
+
+/** Links each flexible slot to the tags its old label names (see [tagIdsNamedBy]). */
+private fun linkSlotsToTags(db: SupportSQLiteDatabase) {
+    val tags = mutableMapOf<Int, String>()
+    db.query("SELECT `id`, `name` FROM `categories`").use { c ->
+        while (c.moveToNext()) tags[c.getInt(0)] = c.getString(1)
+    }
+    val slots = mutableListOf<Pair<Int, String>>()
+    db.query("SELECT `id`, `name` FROM `routine_slots` WHERE `fixedExerciseId` IS NULL AND `name` IS NOT NULL").use { c ->
+        while (c.moveToNext()) slots += c.getInt(0) to c.getString(1)
+    }
+    slots.forEach { (slotId, label) ->
+        tagIdsNamedBy(label, tags).forEach { tagId ->
+            db.execSQL(
+                "INSERT OR IGNORE INTO `routine_slot_categories` (`slotId`, `categoryId`) VALUES (?, ?)",
+                arrayOf<Any>(slotId, tagId)
+            )
+        }
+    }
+}
+
+/**
+ * The ids of the [tags] (id to name) that an old flexible-slot label names. A tag matches when
+ * the whole label or any word in it is the tag's name, ignoring case and a plural "s":
+ * "Pull accessory" names Pull, "Bicep accessory" names Biceps, "Quad Exercise" names Quads.
+ */
+internal fun tagIdsNamedBy(label: String, tags: Map<Int, String>): Set<Int> {
+    fun key(text: String) = text.trim().lowercase(Locale.ROOT).removeSuffix("s")
+    val keys = (label.split(Regex("[^\\p{L}\\p{N}]+")) + label)
+        .map(::key)
+        .filter { it.isNotEmpty() }
+        .toSet()
+    return tags.filterValues { key(it) in keys }.keys
 }
 
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
