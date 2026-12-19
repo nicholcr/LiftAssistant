@@ -10,17 +10,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
-import com.example.liftassistant.data.Category
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
-import com.example.liftassistant.ui.theme.LiftAssistantTheme
 import kotlinx.coroutines.launch
+
+object AddExerciseDestination : NavigationDestination {
+    override val route = "add_exercise"
+    override val titleRes = R.string.add_exercise
+}
+
 object EditExerciseDestination : NavigationDestination {
     override val route = "edit_exercise"
     override val titleRes = R.string.edit_exercise
@@ -29,21 +34,54 @@ object EditExerciseDestination : NavigationDestination {
 }
 
 @Composable
+fun AddExerciseScreen(
+    navigateBack: () -> Unit,
+    onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ExerciseFormViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
+    ExerciseFormScreen(
+        title = stringResource(AddExerciseDestination.titleRes),
+        navigateBack = navigateBack,
+        onNavigateUp = onNavigateUp,
+        viewModel = viewModel,
+        modifier = modifier
+    )
+}
+
+@Composable
 fun EditExerciseScreen(
     navigateBack: () -> Unit,
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: EditExerciseViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    viewModel: ExerciseFormViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
+    ExerciseFormScreen(
+        title = stringResource(EditExerciseDestination.titleRes),
+        navigateBack = navigateBack,
+        onNavigateUp = onNavigateUp,
+        viewModel = viewModel,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun ExerciseFormScreen(
+    title: String,
+    navigateBack: () -> Unit,
+    onNavigateUp: () -> Unit,
+    viewModel: ExerciseFormViewModel,
+    modifier: Modifier = Modifier
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
     val availableCategories by viewModel.availableCategories.collectAsState()
 
     Scaffold(
-        modifier = modifier,
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LiftAssistantTopAppBar(
-                title = stringResource(EditExerciseDestination.titleRes),
+                title = title,
                 canNavigateBack = true,
                 scrollBehavior = scrollBehavior,
                 navigateUp = onNavigateUp
@@ -65,40 +103,6 @@ fun EditExerciseScreen(
             onRenameCategory = viewModel::renameCategory,
             onGetExerciseCount = viewModel::getExerciseCountForCategory,
             modifier = Modifier.padding(innerPadding)
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun EditExerciseScreenPreview() {
-    LiftAssistantTheme {
-        ExerciseForm(
-            formState = ExerciseFormState(
-                name = "Bench Press",
-                isBodyweight = false,
-                selectedCategories = listOf(
-                    Category(id = 1, name = "Push"),
-                    Category(id = 5, name = "Chest")
-                ),
-                prWeight = 185f,
-                latestWeight = 175f,
-                isValid = true
-            ),
-            availableCategories = listOf(
-                Category(id = 1, name = "Push"),
-                Category(id = 2, name = "Pull"),
-                Category(id = 3, name = "Legs"),
-                Category(id = 4, name = "Core"),
-                Category(id = 5, name = "Chest"),
-                Category(id = 6, name = "Biceps")
-            ),
-            onFormStateChange = {},
-            onSaveClick = {},
-            onAddCategory = {},
-            onDeleteCategory = {},
-            onRenameCategory = { _, _ -> },
-            onGetExerciseCount = { 0 }
         )
     }
 }

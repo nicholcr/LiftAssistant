@@ -1,36 +1,34 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class)
 
 package com.example.liftassistant.ui.workout_routine
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
-import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
-import com.example.liftassistant.ui.theme.LiftAssistantTheme
 import kotlinx.coroutines.launch
+
+object AddWorkoutRoutineDestination : NavigationDestination {
+    override val route = "add_workout_routine"
+    override val titleRes = R.string.add_routine
+}
 
 object EditWorkoutRoutineDestination : NavigationDestination {
     override val route = "edit_workout_routine"
@@ -40,11 +38,44 @@ object EditWorkoutRoutineDestination : NavigationDestination {
 }
 
 @Composable
+fun AddWorkoutRoutineScreen(
+    navigateBack: () -> Unit,
+    onNavigateUp: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: RoutineFormViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
+    RoutineFormScreen(
+        title = stringResource(AddWorkoutRoutineDestination.titleRes),
+        navigateBack = navigateBack,
+        onNavigateUp = onNavigateUp,
+        viewModel = viewModel,
+        modifier = modifier
+    )
+}
+
+@Composable
 fun EditWorkoutRoutineScreen(
     navigateBack: () -> Unit,
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: EditWorkoutRoutineViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    viewModel: RoutineFormViewModel = viewModel(factory = AppViewModelProvider.Factory)
+) {
+    RoutineFormScreen(
+        title = stringResource(EditWorkoutRoutineDestination.titleRes),
+        navigateBack = navigateBack,
+        onNavigateUp = onNavigateUp,
+        viewModel = viewModel,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun RoutineFormScreen(
+    title: String,
+    navigateBack: () -> Unit,
+    onNavigateUp: () -> Unit,
+    viewModel: RoutineFormViewModel,
+    modifier: Modifier = Modifier
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val coroutineScope = rememberCoroutineScope()
@@ -54,7 +85,7 @@ fun EditWorkoutRoutineScreen(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LiftAssistantTopAppBar(
-                title = stringResource(EditWorkoutRoutineDestination.titleRes),
+                title = title,
                 canNavigateBack = true,
                 scrollBehavior = scrollBehavior,
                 navigateUp = onNavigateUp
@@ -84,57 +115,6 @@ fun EditWorkoutRoutineScreen(
             },
             contentPadding = innerPadding,
             modifier = Modifier.fillMaxSize()
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun EditWorkoutRoutineScreenPreview() {
-    LiftAssistantTheme {
-        RoutineForm(
-            formState = RoutineFormState(
-                name = "Upper A",
-                slots = listOf(
-                    RoutineSlotFormState(
-                        order = 0,
-                        setScheme = "2x5, 1x5+",
-                        slotType = SlotType.Fixed,
-                        fixedExercise = Exercise(id = 1, name = "Bench Press"),
-                        isValid = true
-                    ),
-                    RoutineSlotFormState(
-                        order = 1,
-                        setScheme = "2x5, 1x5+",
-                        slotType = SlotType.Fixed,
-                        fixedExercise = Exercise(id = 2, name = "Barbell Row"),
-                        isValid = true
-                    ),
-                    RoutineSlotFormState(
-                        order = 2,
-                        setScheme = "3x8-12",
-                        slotType = SlotType.Flexible,
-                        categoryLabel = "Push accessory",
-                        note = "Prioritize push before pull",
-                        isValid = true
-                    ),
-                    RoutineSlotFormState(
-                        order = 3,
-                        setScheme = "3x8-12",
-                        slotType = SlotType.Flexible,
-                        categoryLabel = "Pull accessory",
-                        isValid = true
-                    )
-                ),
-                isValid = true
-            ),
-            availableExercises = emptyList(),
-            onNameChange = {},
-            onSlotUpdate = { _, _ -> },
-            onSlotRemove = {},
-            onSlotReorder = { _, _ -> },
-            onSaveClick = {},
-            contentPadding = PaddingValues(0.dp)
         )
     }
 }
