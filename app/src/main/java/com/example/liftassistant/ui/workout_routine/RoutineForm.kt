@@ -1,10 +1,12 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 
 package com.example.liftassistant.ui.workout_routine
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.liftassistant.R
+import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
@@ -56,6 +60,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun RoutineForm(
     formState: RoutineFormState,
     availableExercises: List<ExerciseWithCategories>,
+    availableTags: List<Category>,
     onNameChange: (String) -> Unit,
     onSlotUpdate: (Int, RoutineSlotFormState) -> Unit,
     onSlotRemove: (Int) -> Unit,
@@ -111,6 +116,7 @@ fun RoutineForm(
                     slot = slot,
                     index = index,
                     availableExercises = availableExercises,
+                    availableTags = availableTags,
                     isDragging = isDragging,
                     onSlotUpdate = { updatedSlot -> onSlotUpdate(index, updatedSlot) },
                     onSlotRemove = { onSlotRemove(index) },
@@ -141,6 +147,7 @@ fun RoutineSlotCard(
     slot: RoutineSlotFormState,
     index: Int,
     availableExercises: List<ExerciseWithCategories>,
+    availableTags: List<Category>,
     isDragging: Boolean,
     onSlotUpdate: (RoutineSlotFormState) -> Unit,
     onSlotRemove: () -> Unit,
@@ -196,8 +203,7 @@ fun RoutineSlotCard(
                     onClick = {
                         onSlotUpdate(
                             slot.copy(
-                                slotType = SlotType.Fixed,
-                                categoryLabel = ""
+                                slotType = SlotType.Fixed
                             )
                         )
                     },
@@ -243,14 +249,38 @@ fun RoutineSlotCard(
                 }
                 SlotType.Flexible -> {
                     OutlinedTextField(
-                        value = slot.categoryLabel,
-                        onValueChange = { onSlotUpdate(slot.copy(categoryLabel = it)) },
-                        label = { Text(stringResource(R.string.category_label)) },
-                        placeholder = { Text(stringResource(R.string.category_label_placeholder)) },
+                        value = slot.name,
+                        onValueChange = { onSlotUpdate(slot.copy(name = it)) },
+                        label = { Text(stringResource(R.string.slot_name)) },
+                        placeholder = { Text(stringResource(R.string.slot_name_placeholder)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        isError = slot.categoryLabel.isBlank() && slot.categoryLabel != ""
+                        isError = slot.name.isBlank() && slot.name != ""
                     )
+                    Text(
+                        text = stringResource(R.string.slot_tags_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (slot.tags.isEmpty() && slot.setScheme.isNotBlank())
+                            MaterialTheme.colorScheme.error
+                        else
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+                    ) {
+                        availableTags.forEach { tag ->
+                            val isSelected = slot.tags.any { it.id == tag.id }
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    val tags = if (isSelected) slot.tags.filter { it.id != tag.id }
+                                    else slot.tags + tag
+                                    onSlotUpdate(slot.copy(tags = tags))
+                                },
+                                label = { Text(tag.name) }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -374,6 +404,7 @@ private fun RoutineFormEmptyPreview() {
         RoutineForm(
             formState = RoutineFormState(),
             availableExercises = emptyList(),
+            availableTags = listOf(Category(id = 1, name = "Push"), Category(id = 2, name = "Chest"), Category(id = 3, name = "Pull")),
             onNameChange = {},
             onSlotUpdate = { _, _ -> },
             onSlotRemove = {},
@@ -403,13 +434,15 @@ private fun RoutineFormWithSlotsPreview() {
                         order = 1,
                         setScheme = "3x8-12",
                         slotType = SlotType.Flexible,
-                        categoryLabel = "Push accessory",
+                        name = "Push accessory",
+                        tags = listOf(Category(id = 1, name = "Push"), Category(id = 2, name = "Chest")),
                         isValid = true
                     )
                 ),
                 isValid = true
             ),
             availableExercises = emptyList(),
+            availableTags = listOf(Category(id = 1, name = "Push"), Category(id = 2, name = "Chest"), Category(id = 3, name = "Pull")),
             onNameChange = {},
             onSlotUpdate = { _, _ -> },
             onSlotRemove = {},

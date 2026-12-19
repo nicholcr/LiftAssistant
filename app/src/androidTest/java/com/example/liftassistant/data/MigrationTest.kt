@@ -121,6 +121,47 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrateFromVersion4LinksFlexibleSlotsToTags() {
+        helper.createDatabase(dbName, 4).apply {
+            execSQL("INSERT INTO categories (id, name) VALUES (1, 'Push')")
+            execSQL("INSERT INTO categories (id, name) VALUES (2, 'Machine')")
+            execSQL("INSERT INTO categories (id, name) VALUES (3, 'Pressing')") // a renamed default
+            execSQL("INSERT INTO exercises (id, name, isBodyweight, nameKey, archivedAt) VALUES (1, 'Bench', 0, 'bench', NULL)")
+            execSQL("INSERT INTO workout_routines (id, name) VALUES (1, 'Upper')")
+            execSQL("INSERT INTO routine_slots (id, routineId, `order`, setScheme, fixedExerciseId, categoryLabel, note) VALUES (1, 1, 0, '3x5', 1, NULL, NULL)")
+            execSQL("INSERT INTO routine_slots (id, routineId, `order`, setScheme, fixedExerciseId, categoryLabel, note) VALUES (2, 1, 1, '3x8', NULL, ' push ', 'any press')")
+            execSQL("INSERT INTO routine_slots (id, routineId, `order`, setScheme, fixedExerciseId, categoryLabel, note) VALUES (3, 1, 2, '3x8', NULL, 'Push accessory', NULL)")
+            execSQL("INSERT INTO workouts (id, name, date, endTime, routineUsedId) VALUES (1, 'Upper', 1000, NULL, 1)")
+            execSQL("INSERT INTO workout_exercises (id, workoutId, exerciseId, `order`, routineSlotId, setScheme) VALUES (1, 1, NULL, 0, 2, NULL)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 5, true, *ALL_MIGRATIONS)
+
+        db.query("SELECT name, isBuiltIn FROM categories ORDER BY id").use { c ->
+            val rows = buildList { while (c.moveToNext()) add(c.getString(0) to c.getInt(1)) }
+            assertEquals(listOf("Push" to 1, "Machine" to 0, "Pressing" to 0), rows)
+        }
+        db.query("SELECT id, name, note FROM routine_slots ORDER BY id").use { c ->
+            val rows = buildList { while (c.moveToNext()) add(Triple(c.getInt(0), c.getString(1), c.getString(2))) }
+            assertEquals(
+                listOf(Triple(1, null, null), Triple(2, "push", "any press"), Triple(3, "Push accessory", null)),
+                rows
+            )
+        }
+        db.query("SELECT slotId, categoryId FROM routine_slot_categories").use { c ->
+            val rows = buildList { while (c.moveToNext()) add(c.getInt(0) to c.getInt(1)) }
+            // ' push ' and 'Push accessory' both name Push; nothing names Machine.
+            assertEquals(setOf(2 to 1, 3 to 1), rows.toSet())
+        }
+        db.query("SELECT routineSlotId FROM workout_exercises WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals(2, c.getInt(0))
+        }
+        db.close()
+    }
+
     /** Opens the migrated file with Room itself, which checks it against the current entities. */
     @Test
     fun roomOpensAMigratedDatabase() {

@@ -2,31 +2,24 @@ package com.example.liftassistant.domain.exercise
 
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.repos.CategoryRepository
-import com.example.liftassistant.data.repos.RoutineSlotRepository
 import com.example.liftassistant.domain.TransactionRunner
 
 /**
- * Renames a category and every flexible routine slot that refers to it by name, in one
- * transaction. Returns the renamed category, or null when [newName] is blank.
- *
- * Slots refer to categories by name until schema v4 links them by id; then this becomes a
- * single update.
+ * Renames a tag. Slots and exercises link to tags by id, so nothing else needs updating.
+ * Returns the renamed tag, or null when [newName] is blank or the tag is built in (built-in tags
+ * can't be renamed, section 5.1).
  */
 class RenameCategory(
     private val categoryRepository: CategoryRepository,
-    private val routineSlotRepository: RoutineSlotRepository,
     private val transactionRunner: TransactionRunner
 ) {
     suspend operator fun invoke(category: Category, newName: String): Category? {
         val name = newName.trim()
-        if (name.isEmpty()) return null
+        if (name.isEmpty() || category.isBuiltIn) return null
         return transactionRunner.run {
-            val renamed = category.copy(name = name)
-            categoryRepository.updateCategory(renamed)
-            routineSlotRepository.getAllSlotsWithCategoryLabel(category.name).forEach { slot ->
-                routineSlotRepository.updateRoutineSlot(slot.copy(categoryLabel = name))
-            }
-            renamed
+            val stored = categoryRepository.findCategory(category.id) ?: return@run null
+            if (stored.isBuiltIn) return@run null
+            stored.copy(name = name).also { categoryRepository.updateCategory(it) }
         }
     }
 }

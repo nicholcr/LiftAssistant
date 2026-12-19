@@ -44,8 +44,8 @@ class StartWorkout(
         ).toInt()
 
         if (routine != null) {
-            routineSlotRepository.findSlotsForRoutine(routine.id)
-                .filter { it.fixedExerciseId != null || it.categoryLabel != null }
+            routineSlotRepository.findSlotsWithCategoriesForRoutine(routine.id)
+                .map { it.slot }
                 .forEachIndexed { index, slot ->
                     val workoutExerciseId = workoutExerciseRepository.insertWorkoutExercise(
                         WorkoutExercise(

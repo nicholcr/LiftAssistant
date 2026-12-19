@@ -11,4 +11,7 @@ interface CategoryRepository {
     suspend fun updateCategory(category: Category)
     suspend fun deleteCategory(category: Category)
     suspend fun getExerciseCountForCategory(categoryId: Int): Int
+
+    /** One-shot read, safe to call inside a transaction. */
+    suspend fun findCategory(id: Int): Category?
 }

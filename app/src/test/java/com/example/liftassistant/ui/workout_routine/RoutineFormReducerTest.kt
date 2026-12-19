@@ -1,5 +1,6 @@
 package com.example.liftassistant.ui.workout_routine
 
+import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,7 @@ import org.junit.Test
 
 class RoutineFormReducerTest {
     private val bench = Exercise(id = 1, name = "Bench")
+    private val push = Category(id = 1, name = "Push", isBuiltIn = true)
 
     private fun validFixed(scheme: String = "3x5") =
         RoutineSlotFormState(setScheme = scheme, slotType = SlotType.Fixed, fixedExercise = bench)
@@ -40,18 +42,23 @@ class RoutineFormReducerTest {
     }
 
     @Test
-    fun slotsNeedASchemeAndAnExerciseOrCategory() {
+    fun slotsNeedASchemeAndAnExerciseOrANameAndTags() {
         assertTrue(RoutineFormReducer.isSlotValid(validFixed()))
         assertFalse(RoutineFormReducer.isSlotValid(validFixed(scheme = " ")))
         assertFalse(RoutineFormReducer.isSlotValid(validFixed().copy(fixedExercise = null)))
         assertTrue(
             RoutineFormReducer.isSlotValid(
-                RoutineSlotFormState(setScheme = "3x8", slotType = SlotType.Flexible, categoryLabel = "Push")
+                RoutineSlotFormState(setScheme = "3x8", slotType = SlotType.Flexible, name = "Upper push", tags = listOf(push))
             )
         )
         assertFalse(
             RoutineFormReducer.isSlotValid(
-                RoutineSlotFormState(setScheme = "3x8", slotType = SlotType.Flexible, categoryLabel = "")
+                RoutineSlotFormState(setScheme = "3x8", slotType = SlotType.Flexible, name = "", tags = listOf(push))
+            )
+        )
+        assertFalse(
+            RoutineFormReducer.isSlotValid(
+                RoutineSlotFormState(setScheme = "3x8", slotType = SlotType.Flexible, name = "Upper push")
             )
         )
     }
@@ -80,17 +87,20 @@ class RoutineFormReducerTest {
 
     @Test
     fun slotsBecomeRoutineSlotsOfTheirType() {
-        val fixed = validFixed().copy(id = 4, categoryLabel = "ignored", note = " ").toRoutineSlot(routineId = 9)
-        assertEquals(4, fixed.id)
-        assertEquals(9, fixed.routineId)
-        assertEquals(bench.id, fixed.fixedExerciseId)
-        assertEquals(null, fixed.categoryLabel)
-        assertEquals(null, fixed.note)
+        val fixed = validFixed().copy(id = 4, name = "ignored", tags = listOf(push), note = " ").toRoutineSlot(routineId = 9)
+        assertEquals(4, fixed.slot.id)
+        assertEquals(9, fixed.slot.routineId)
+        assertEquals(bench.id, fixed.slot.fixedExerciseId)
+        assertEquals(null, fixed.slot.name)
+        assertEquals(emptyList<Category>(), fixed.categories)
+        assertEquals(null, fixed.slot.note)
 
-        val flexible = RoutineSlotFormState(setScheme = "3x8", slotType = SlotType.Flexible, fixedExercise = bench, categoryLabel = "Push")
-            .toRoutineSlot(routineId = 9)
-        assertEquals(0, flexible.id)
-        assertEquals(null, flexible.fixedExerciseId)
-        assertEquals("Push", flexible.categoryLabel)
+        val flexible = RoutineSlotFormState(
+            setScheme = "3x8", slotType = SlotType.Flexible, fixedExercise = bench, name = " Upper push ", tags = listOf(push)
+        ).toRoutineSlot(routineId = 9)
+        assertEquals(0, flexible.slot.id)
+        assertEquals(null, flexible.slot.fixedExerciseId)
+        assertEquals("Upper push", flexible.slot.name)
+        assertEquals(listOf(push), flexible.categories)
     }
 }

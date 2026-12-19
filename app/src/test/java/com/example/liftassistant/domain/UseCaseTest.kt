@@ -3,10 +3,12 @@ package com.example.liftassistant.domain
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.RoutineSlot
+import com.example.liftassistant.data.RoutineSlotWithCategories
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
+import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.domain.exercise.DeleteExercise
 import com.example.liftassistant.domain.exercise.RenameCategory
 import com.example.liftassistant.domain.exercise.SaveExercise
@@ -38,13 +40,32 @@ class UseCaseTest {
         now = { morning }
     )
 
+    private suspend fun tag(name: String, builtIn: Boolean = false): Category {
+        val id = store.categories.insertCategory(Category(name = name, isBuiltIn = builtIn)).toInt()
+        return store.tables.categories.getValue(id)
+    }
+
+    private fun flexible(routineId: Int, order: Int, scheme: String, name: String, vararg tags: Category) =
+        RoutineSlotWithCategories(
+            RoutineSlot(routineId = routineId, order = order, setScheme = scheme, name = name),
+            tags.toList()
+        )
+
+    private fun fixed(routineId: Int, order: Int, scheme: String, exerciseId: Int, id: Int = 0) =
+        RoutineSlotWithCategories(
+            RoutineSlot(id = id, routineId = routineId, order = order, setScheme = scheme, fixedExerciseId = exerciseId)
+        )
+
+    /** Upper: Bench (fixed, "2x5, 1x5+") then "Upper push" (flexible, tag Push, "3x8-12"). */
     private suspend fun upperRoutine(): Pair<Int, Int> {
         val bench = store.exercises.insertExercise(Exercise(name = "Bench")).toInt()
+        val push = tag("Push", builtIn = true)
         val routineId = store.routines.insertWorkoutRoutine(WorkoutRoutine(name = "Upper")).toInt()
-        store.slots.insertAllRoutineSlots(
+        store.slots.syncSlotsForRoutine(
+            routineId,
             listOf(
-                RoutineSlot(routineId = routineId, order = 0, setScheme = "2x5, 1x5+", fixedExerciseId = bench),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "3x8-12", categoryLabel = "Push")
+                fixed(routineId, 0, "2x5, 1x5+", bench),
+                flexible(routineId, 1, "3x8-12", "Upper push", push)
             )
         )
         return routineId to bench
@@ -199,36 +220,45 @@ class UseCaseTest {
 
     // SaveRoutine
 
+    private fun saveRoutine() = SaveRoutine(
+        store.routines, store.slots, store.workouts, store.workoutExercises, store.sets, store.exercises, tx
+    )
+
     @Test
-    fun savingANewRoutineInsertsItAndItsSlots() = runTest {
-        val id = SaveRoutine(store.routines, store.slots, tx)(
+    fun savingANewRoutineInsertsItAndItsSlotsWithTags() = runTest {
+        val legs = tag("Legs")
+        val id = saveRoutine()(
             routineId = null,
             name = " Legs ",
-            slots = listOf(RoutineSlot(routineId = 0, order = 0, setScheme = "5x5", categoryLabel = "Legs"))
+            slots = listOf(flexible(0, 0, "5x5", "Squat pattern", legs))
         )
         assertEquals("Legs", store.tables.routines.getValue(id).name)
-        assertEquals(listOf(id), store.tables.slots.values.map { it.routineId })
+        val saved = store.slots.findSlotsWithCategoriesForRoutine(id)
+        assertEquals(listOf(id), saved.map { it.slot.routineId })
+        assertEquals(listOf(listOf("Legs")), saved.map { s -> s.categories.map { it.name } })
     }
 
     @Test
     fun savingAnExistingRoutineKeepsIdsOfSlotsThatStay() = runTest {
         val (routineId, _) = upperRoutine()
-        val before = store.slots.findSlotsForRoutine(routineId)
+        val pull = tag("Pull")
+        val before = store.slots.findSlotsWithCategoriesForRoutine(routineId)
 
-        SaveRoutine(store.routines, store.slots, tx)(
+        saveRoutine()(
             routineId = routineId,
             name = "Upper A",
             slots = listOf(
-                before[1].copy(order = 0),
-                RoutineSlot(routineId = routineId, order = 1, setScheme = "3x10", categoryLabel = "Pull")
+                before[1].copy(slot = before[1].slot.copy(order = 0), categories = before[1].categories + pull),
+                flexible(routineId, 1, "3x10", "Rows", pull)
             )
         )
 
-        val after = store.slots.findSlotsForRoutine(routineId)
+        val after = store.slots.findSlotsWithCategoriesForRoutine(routineId)
         assertEquals("Upper A", store.tables.routines.getValue(routineId).name)
-        assertEquals(before[1].id, after[0].id)
+        assertEquals(before[1].slot.id, after[0].slot.id)
+        assertEquals(setOf("Push", "Pull"), after[0].categories.map { it.name }.toSet())
         assertEquals(2, after.size)
-        assertTrue(after.none { it.id == before[0].id })
+        assertTrue(after.none { it.slot.id == before[0].slot.id })
     }
 
     @Test
@@ -238,14 +268,80 @@ class UseCaseTest {
         store.failOnWrite = "insertRoutineSlot"
 
         assertThrows<IllegalStateException> {
-            SaveRoutine(store.routines, store.slots, tx)(
+            saveRoutine()(
                 routineId = routineId,
                 name = "Renamed",
-                slots = listOf(RoutineSlot(routineId = routineId, order = 0, setScheme = "1x1", categoryLabel = "Core"))
+                slots = listOf(flexible(routineId, 0, "1x1", "Core"))
             )
         }
 
         assertEquals(before, store.tables)
+    }
+
+    @Test
+    fun editingARoutineUpdatesTheWorkoutInProgress() = runTest {
+        val (routineId, bench) = upperRoutine()
+        val row = store.exercises.insertExercise(Exercise(name = "Row")).toInt()
+        val workoutId = startWorkout()(routineId)
+        val slots = store.slots.findSlotsWithCategoriesForRoutine(routineId)
+        val benchWe = store.tables.workoutExercises.values.first { it.exerciseId == bench }
+        val benchSets = store.sets.findSetsForWorkoutExercise(benchWe.id)
+        store.sets.updateWorkoutSet(benchSets[0].copy(reps = 5, weight = 185f)) // logged
+
+        saveRoutine()(
+            routineId = routineId,
+            name = "Upper",
+            slots = listOf(
+                // Bench: scheme 3x5 -> 2x8. Logged set 1 keeps its values; set 3 (empty) goes.
+                slots[0].copy(slot = slots[0].slot.copy(setScheme = "2x8")),
+                // "Upper push" removed (it was unresolved, so it leaves the workout).
+                fixed(routineId, 1, "3x10", row)
+            )
+        )
+
+        val exercises = store.workoutExercises.findExercisesForWorkout(workoutId)
+        assertEquals(listOf(bench, row), exercises.map { it.exerciseId })
+        val newBenchSets = store.sets.findSetsForWorkoutExercise(benchWe.id)
+        assertEquals(listOf(5, 0), newBenchSets.map { it.reps })
+        assertEquals(185f, newBenchSets[0].weight)
+        assertEquals(listOf(8, 8), newBenchSets.map { it.targetReps })
+        assertEquals(listOf(false, false), newBenchSets.map { it.isAmrap })
+        val rowSets = store.sets.findSetsForWorkoutExercise(exercises[1].id)
+        assertEquals(listOf(10, 10, 10), rowSets.map { it.targetReps })
+    }
+
+    @Test
+    fun removingASlotWithLoggedSetsKeepsItsExercise() = runTest {
+        val (routineId, bench) = upperRoutine()
+        val workoutId = startWorkout()(routineId)
+        val slots = store.slots.findSlotsWithCategoriesForRoutine(routineId)
+        val benchWe = store.tables.workoutExercises.values.first { it.exerciseId == bench }
+        val set = store.sets.findSetsForWorkoutExercise(benchWe.id).first()
+        store.sets.updateWorkoutSet(set.copy(reps = 5, weight = 135f))
+
+        saveRoutine()(routineId = routineId, name = "Upper", slots = listOf(slots[1]))
+
+        val kept = store.workoutExercises.findExercisesForWorkout(workoutId).first { it.exerciseId == bench }
+        assertNull(kept.routineSlotId)
+        assertEquals(3, store.sets.findSetsForWorkoutExercise(kept.id).size)
+    }
+
+    @Test
+    fun editingARoutineLeavesFinishedWorkoutsAlone() = runTest {
+        val (routineId, _) = upperRoutine()
+        val workoutId = startWorkout()(routineId)
+        store.workouts.setEndTime(workoutId, Date(1_000))
+        val before = store.tables.workoutExercises to store.tables.sets
+        val slots = store.slots.findSlotsWithCategoriesForRoutine(routineId)
+
+        saveRoutine()(
+            routineId = routineId,
+            name = "Upper",
+            slots = listOf(slots[0].copy(slot = slots[0].slot.copy(setScheme = "5x5")))
+        )
+
+        assertEquals(before.second, store.tables.sets)
+        assertEquals(before.first.keys, store.tables.workoutExercises.keys)
     }
 
     // SaveExercise
@@ -300,7 +396,7 @@ class UseCaseTest {
     // DeleteExercise
 
     private val deletedAt = Date(42_000)
-    private fun deleteExercise() = DeleteExercise(store.exercises, tx, now = { deletedAt })
+    private fun deleteExercise() = DeleteExercise(store.exercises, store.slots, tx, now = { deletedAt })
 
     @Test
     fun deletingAnUnusedExerciseRemovesIt() = runTest {
@@ -325,6 +421,21 @@ class UseCaseTest {
         assertNull(archived.nameKey)
         assertTrue(store.exercises.getAllExercisesWithCategoriesStream().first().isEmpty())
         assertTrue(saveExercise(Exercise(name = "Row")) is SaveExercise.Result.Saved)
+    }
+
+    @Test
+    fun deletingAFixedSlotsExerciseMakesTheSlotFlexibleWithItsTags() = runTest {
+        val pull = tag("Pull", builtIn = true)
+        val id = saveNew("Row", listOf(pull.id))
+        val routineId = store.routines.insertWorkoutRoutine(WorkoutRoutine(name = "R")).toInt()
+        store.slots.syncSlotsForRoutine(routineId, listOf(fixed(routineId, 0, "3x8", id)))
+
+        deleteExercise()(store.tables.exercises.getValue(id))
+
+        val slot = store.slots.findSlotsWithCategoriesForRoutine(routineId).single()
+        assertNull(slot.slot.fixedExerciseId)
+        assertEquals("Row", slot.slot.name)
+        assertEquals(listOf("Pull"), slot.categories.map { it.name })
     }
 
     // EndWorkout
@@ -381,24 +492,57 @@ class UseCaseTest {
         assertEquals(before, store.tables)
     }
 
-    // RenameCategory
+    // RenameCategory / DeleteCategory
 
     @Test
-    fun renamingACategoryUpdatesSlotsThatUseItsName() = runTest {
-        val push = Category(id = store.categories.insertCategory(Category(name = "Push")).toInt(), name = "Push")
-        upperRoutine()
+    fun renamingATagKeepsItsSlotLinks() = runTest {
+        val machine = tag("Machine")
+        val routineId = store.routines.insertWorkoutRoutine(WorkoutRoutine(name = "R")).toInt()
+        store.slots.syncSlotsForRoutine(routineId, listOf(flexible(routineId, 0, "3x10", "Any machine", machine)))
 
-        val renamed = RenameCategory(store.categories, store.slots, tx)(push, " Pressing ")
+        val renamed = RenameCategory(store.categories, tx)(machine, " Machines ")
 
-        assertEquals("Pressing", renamed?.name)
-        assertEquals("Pressing", store.tables.categories.getValue(push.id).name)
-        assertEquals(listOf("Pressing"), store.tables.slots.values.mapNotNull { it.categoryLabel })
+        assertEquals("Machines", renamed?.name)
+        assertEquals(listOf("Machines"), store.slots.findSlotsWithCategoriesForRoutine(routineId).single().categories.map { it.name })
     }
 
     @Test
-    fun aBlankCategoryNameIsIgnored() = runTest {
-        val push = Category(id = store.categories.insertCategory(Category(name = "Push")).toInt(), name = "Push")
-        assertNull(RenameCategory(store.categories, store.slots, tx)(push, "  "))
-        assertEquals("Push", store.tables.categories.getValue(push.id).name)
+    fun builtInTagsAndBlankNamesCantBeRenamed() = runTest {
+        val push = tag("Push", builtIn = true)
+        val machine = tag("Machine")
+        assertNull(RenameCategory(store.categories, tx)(push, "Pressing"))
+        assertNull(RenameCategory(store.categories, tx)(machine, "  "))
+        assertEquals(listOf("Machine", "Push"), store.tables.categories.values.map { it.name }.sorted())
+    }
+
+    private fun deleteCategory() = DeleteCategory(store.categories, store.slots, tx)
+
+    @Test
+    fun builtInTagsCantBeDeleted() = runTest {
+        val push = tag("Push", builtIn = true)
+        assertEquals(DeleteCategory.Result.BuiltIn, deleteCategory()(push))
+        assertTrue(push.id in store.tables.categories)
+    }
+
+    @Test
+    fun deletingATagUsedBySlotsNeedsAReplacement() = runTest {
+        val machine = tag("Machine")
+        val cable = tag("Cable")
+        val routineId = store.routines.insertWorkoutRoutine(WorkoutRoutine(name = "R")).toInt()
+        store.slots.syncSlotsForRoutine(routineId, listOf(flexible(routineId, 0, "3x10", "Accessory", machine)))
+
+        assertEquals(DeleteCategory.Result.NeedsReplacement(1), deleteCategory()(machine))
+        assertTrue(machine.id in store.tables.categories)
+
+        assertEquals(DeleteCategory.Result.Deleted, deleteCategory()(machine, replacementId = cable.id))
+        assertTrue(machine.id !in store.tables.categories)
+        assertEquals(listOf("Cable"), store.slots.findSlotsWithCategoriesForRoutine(routineId).single().categories.map { it.name })
+    }
+
+    @Test
+    fun anUnusedCustomTagIsDeleted() = runTest {
+        val machine = tag("Machine")
+        assertEquals(DeleteCategory.Result.Deleted, deleteCategory()(machine))
+        assertTrue(store.tables.categories.isEmpty())
     }
 }

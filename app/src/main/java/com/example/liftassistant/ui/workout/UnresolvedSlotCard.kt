@@ -65,10 +65,17 @@ internal fun UnresolvedSlotCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = unresolvedSlot.routineSlot.categoryLabel
+                        text = unresolvedSlot.routineSlot.name
                             ?: stringResource(R.string.flexible_slot),
                         style = MaterialTheme.typography.titleMedium
                     )
+                    if (unresolvedSlot.tags.isNotEmpty()) {
+                        Text(
+                            text = unresolvedSlot.tags.joinToString(", "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Text(
                         text = unresolvedSlot.routineSlot.setScheme,
                         style = MaterialTheme.typography.bodySmall,
@@ -116,7 +123,7 @@ internal fun UnresolvedSlotCard(
                 Text(
                     stringResource(
                         R.string.select_exercise_for_slot,
-                        unresolvedSlot.routineSlot.categoryLabel
+                        unresolvedSlot.routineSlot.name
                             ?: stringResource(R.string.flexible_slot)
                     )
                 )

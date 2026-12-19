@@ -7,6 +7,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.liftassistant.data.ExerciseWithCategories
+import com.example.liftassistant.data.Category
+import com.example.liftassistant.data.repos.CategoryRepository
 import com.example.liftassistant.data.repos.ExerciseRepository
 import com.example.liftassistant.data.repos.RoutineSlotRepository
 import com.example.liftassistant.data.repos.WorkoutRoutineRepository
@@ -26,6 +28,7 @@ class RoutineFormViewModel(
     private val workoutRoutineRepository: WorkoutRoutineRepository,
     private val routineSlotRepository: RoutineSlotRepository,
     private val exerciseRepository: ExerciseRepository,
+    categoryRepository: CategoryRepository,
     private val saveRoutineUseCase: SaveRoutine,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -47,6 +50,14 @@ class RoutineFormViewModel(
                 initialValue = emptyList()
             )
 
+    val availableTags: StateFlow<List<Category>> =
+        categoryRepository.getAllCategoriesStream()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(TIMEOUT_MILLIS),
+                initialValue = emptyList()
+            )
+
     init {
         if (routineId != null) {
             viewModelScope.launch { loadRoutine(routineId) }
@@ -60,10 +71,10 @@ class RoutineFormViewModel(
             .first()
 
         val slots = routineSlotRepository
-            .getSlotsForRoutineStream(routineId)
+            .getSlotsWithCategoriesForRoutineStream(routineId)
             .first()
 
-        val slotFormStates = slots.map { slot ->
+        val slotFormStates = slots.map { (slot, tags) ->
             val fixedExercise = slot.fixedExerciseId?.let { exerciseId ->
                 exerciseRepository
                     .getExerciseWithCategoriesStream(exerciseId)
@@ -78,16 +89,16 @@ class RoutineFormViewModel(
                 slotType = if (slot.fixedExerciseId != null)
                     SlotType.Fixed else SlotType.Flexible,
                 fixedExercise = fixedExercise,
-                categoryLabel = slot.categoryLabel ?: "",
-                note = slot.note ?: "",
-                isValid = true
+                name = slot.name ?: "",
+                tags = tags,
+                note = slot.note ?: ""
             )
         }
 
-        formState = RoutineFormState(
-            name = routine.name,
-            slots = slotFormStates,
-            isValid = true
+        // Revalidate: a migrated flexible slot may have no tags yet and needs one before saving.
+        formState = RoutineFormReducer.updateName(
+            RoutineFormState(name = routine.name, slots = slotFormStates),
+            routine.name
         )
     }
 

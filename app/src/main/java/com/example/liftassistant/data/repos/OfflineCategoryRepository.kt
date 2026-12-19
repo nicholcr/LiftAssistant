@@ -27,4 +27,6 @@ class OfflineCategoryRepository(
 
     override suspend fun getExerciseCountForCategory(categoryId: Int): Int =
         categoryDao.getExerciseCountForCategory(categoryId)
+
+    override suspend fun findCategory(id: Int): Category? = categoryDao.findCategory(id)
 }

@@ -19,7 +19,9 @@ import kotlinx.coroutines.launch
 
 data class RoutineSlotItem(
     val slot: RoutineSlot,
-    val fixedExercise: Exercise? = null
+    val fixedExercise: Exercise? = null,
+    /** Tag names of a flexible slot. */
+    val tags: List<String> = emptyList()
 )
 
 data class WorkoutRoutineUiState(
@@ -55,10 +57,10 @@ class WorkoutRoutineViewModel(
             .first()
 
         val slots = routineSlotRepository
-            .getSlotsForRoutineStream(routineId)
+            .getSlotsWithCategoriesForRoutineStream(routineId)
             .first()
 
-        val slotItems = slots.map { slot ->
+        val slotItems = slots.map { (slot, tags) ->
             val fixedExercise = slot.fixedExerciseId?.let { exerciseId ->
                 exerciseRepository
                     .getExerciseWithCategoriesStream(exerciseId)
@@ -68,7 +70,8 @@ class WorkoutRoutineViewModel(
             }
             RoutineSlotItem(
                 slot = slot,
-                fixedExercise = fixedExercise
+                fixedExercise = fixedExercise,
+                tags = tags.map { it.name }
             )
         }
 

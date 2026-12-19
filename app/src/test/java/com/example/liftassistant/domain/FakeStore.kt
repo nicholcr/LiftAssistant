@@ -7,6 +7,8 @@ import com.example.liftassistant.data.ExerciseStats
 import com.example.liftassistant.data.ExerciseUsage
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.RoutineSlot
+import com.example.liftassistant.data.RoutineSlotCategory
+import com.example.liftassistant.data.RoutineSlotWithCategories
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutRoutine
@@ -34,6 +36,7 @@ class FakeStore {
         val exerciseCategories: Set<ExerciseCategory> = emptySet(),
         val routines: Map<Int, WorkoutRoutine> = emptyMap(),
         val slots: Map<Int, RoutineSlot> = emptyMap(),
+        val slotCategories: Set<RoutineSlotCategory> = emptySet(),
         val workouts: Map<Int, Workout> = emptyMap(),
         val workoutExercises: Map<Int, WorkoutExercise> = emptyMap(),
         val sets: Map<Int, WorkoutSet> = emptyMap()
@@ -91,7 +94,14 @@ class FakeStore {
         override suspend fun updateCategory(category: Category) =
             write("updateCategory") { copy(categories = categories + (category.id to category)) }
         override suspend fun deleteCategory(category: Category) =
-            write("deleteCategory") { copy(categories = categories - category.id) }
+            write("deleteCategory") {
+                copy(
+                    categories = categories - category.id,
+                    exerciseCategories = exerciseCategories.filterNot { it.categoryId == category.id }.toSet(),
+                    slotCategories = slotCategories.filterNot { it.categoryId == category.id }.toSet()
+                )
+            }
+        override suspend fun findCategory(id: Int) = tables.categories[id]
         override suspend fun getExerciseCountForCategory(categoryId: Int): Int =
             tables.exerciseCategories.count { it.categoryId == categoryId }
     }
@@ -146,35 +156,56 @@ class FakeStore {
         override suspend fun findWorkoutRoutine(id: Int) = tables.routines[id]
     }
 
+    private fun withTags(slot: RoutineSlot) = RoutineSlotWithCategories(
+        slot,
+        tables.slotCategories.filter { it.slotId == slot.id }.mapNotNull { tables.categories[it.categoryId] }
+    )
+
     val slots = object : RoutineSlotRepository {
         private fun ordered(routineId: Int) =
             tables.slots.values.filter { it.routineId == routineId }.sortedWith(compareBy({ it.order }, { it.id }))
-        override fun getSlotsForRoutineStream(routineId: Int) = flowOf(ordered(routineId))
-        override fun getRoutineSlotStream(id: Int) = flowOf(tables.slots[id])
-        override suspend fun insertRoutineSlot(routineSlot: RoutineSlot) {
-            val (id, row) = idOr(routineSlot.id, { routineSlot.copy(id = it) }, routineSlot)
-            write("insertRoutineSlot") { copy(slots = slots + (id to row)) }
-        }
-        override suspend fun insertAllRoutineSlots(routineSlots: List<RoutineSlot>) { routineSlots.forEach { insertRoutineSlot(it) } }
+        override fun getSlotsWithCategoriesForRoutineStream(routineId: Int) = flowOf(ordered(routineId).map(::withTags))
         override suspend fun updateRoutineSlot(routineSlot: RoutineSlot) =
             write("updateRoutineSlot") { copy(slots = slots + (routineSlot.id to routineSlot)) }
-        override suspend fun deleteRoutineSlot(routineSlot: RoutineSlot) =
-            write("deleteRoutineSlot") { copy(slots = slots - routineSlot.id) }
-        override suspend fun deleteAllSlotsForRoutine(routineId: Int) =
-            write("deleteAllSlotsForRoutine") { copy(slots = slots.filterValues { it.routineId != routineId }) }
-        override suspend fun syncSlotsForRoutine(routineId: Int, routineSlots: List<RoutineSlot>) {
+        private fun insertSlot(slot: RoutineSlot): Int {
+            val id = newId()
+            write("insertRoutineSlot") { copy(slots = slots + (id to slot.copy(id = id))) }
+            return id
+        }
+        override suspend fun syncSlotsForRoutine(routineId: Int, slots: List<RoutineSlotWithCategories>): List<Int> {
             val existing = ordered(routineId).map { it.id }.toSet()
-            val kept = routineSlots.map { it.id }.filter { it in existing }.toSet()
-            write("syncSlotsForRoutine") { copy(slots = slots.filterKeys { it !in existing - kept }) }
-            routineSlots.forEach { slot ->
-                val owned = slot.copy(routineId = routineId)
-                if (owned.id in kept) updateRoutineSlot(owned) else insertRoutineSlot(owned.copy(id = 0))
+            val kept = slots.map { it.slot.id }.filter { it in existing }.toSet()
+            val removed = existing - kept
+            write("syncSlotsForRoutine") {
+                copy(
+                    slots = this.slots.filterKeys { it !in removed },
+                    slotCategories = slotCategories.filterNot { it.slotId in removed }.toSet(),
+                    // Like the database's ON DELETE SET NULL.
+                    workoutExercises = workoutExercises.mapValues { (_, we) ->
+                        if (we.routineSlotId in removed) we.copy(routineSlotId = null) else we
+                    }
+                )
+            }
+            return slots.map { item ->
+                val owned = item.slot.copy(routineId = routineId)
+                val id = if (owned.id in kept) { updateRoutineSlot(owned); owned.id } else insertSlot(owned)
+                deleteCategoriesForSlot(id)
+                if (owned.fixedExerciseId == null) {
+                    insertSlotCategories(item.categories.map { RoutineSlotCategory(id, it.id) })
+                }
+                id
             }
         }
-        override suspend fun getAllSlotsWithCategoryLabel(categoryLabel: String) =
-            tables.slots.values.filter { it.categoryLabel == categoryLabel }
-        override suspend fun findSlotsForRoutine(routineId: Int) = ordered(routineId)
-        override suspend fun findRoutineSlot(id: Int) = tables.slots[id]
+        override suspend fun insertSlotCategories(links: List<RoutineSlotCategory>) =
+            write("insertSlotCategories") { copy(slotCategories = slotCategories + links) }
+        override suspend fun deleteCategoriesForSlot(slotId: Int) =
+            write("deleteCategoriesForSlot") { copy(slotCategories = slotCategories.filterNot { it.slotId == slotId }.toSet()) }
+        override suspend fun findSlotsWithCategoriesForRoutine(routineId: Int) = ordered(routineId).map(::withTags)
+        override suspend fun findSlotWithCategories(id: Int) = tables.slots[id]?.let(::withTags)
+        override suspend fun findSlotsWithFixedExercise(exerciseId: Int) =
+            tables.slots.values.filter { it.fixedExerciseId == exerciseId }
+        override suspend fun findSlotIdsWithCategory(categoryId: Int) =
+            tables.slotCategories.filter { it.categoryId == categoryId }.map { it.slotId }
     }
 
     val workouts = object : WorkoutRepository {

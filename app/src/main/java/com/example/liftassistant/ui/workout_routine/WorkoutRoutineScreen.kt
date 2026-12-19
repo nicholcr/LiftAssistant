@@ -168,7 +168,7 @@ private fun RoutineSlotCard(
                     text = if (slotItem.fixedExercise != null)
                         slotItem.fixedExercise.name
                     else
-                        slotItem.slot.categoryLabel
+                        slotItem.slot.name
                             ?: stringResource(R.string.flexible_slot),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f)
@@ -181,7 +181,11 @@ private fun RoutineSlotCard(
             }
             if (slotItem.fixedExercise == null) {
                 Text(
-                    text = stringResource(R.string.flexible_slot_label),
+                    text = if (slotItem.tags.isEmpty()) {
+                        stringResource(R.string.flexible_slot_label)
+                    } else {
+                        stringResource(R.string.flexible_slot_tags, slotItem.tags.joinToString(", "))
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -238,10 +242,11 @@ private fun WorkoutRoutineContentPreview() {
                             routineId = 1,
                             order = 2,
                             setScheme = "3x8-12",
-                            categoryLabel = "Push accessory",
+                            name = "Push accessory",
                             note = "Prioritize push before pull"
                         ),
-                        fixedExercise = null
+                        fixedExercise = null,
+                        tags = listOf("Push", "Chest", "Triceps")
                     ),
                     RoutineSlotItem(
                         slot = RoutineSlot(
@@ -249,9 +254,10 @@ private fun WorkoutRoutineContentPreview() {
                             routineId = 1,
                             order = 3,
                             setScheme = "3x8-12",
-                            categoryLabel = "Pull accessory"
+                            name = "Pull accessory"
                         ),
-                        fixedExercise = null
+                        fixedExercise = null,
+                        tags = listOf("Pull")
                     )
                 ),
                 isLoading = false
