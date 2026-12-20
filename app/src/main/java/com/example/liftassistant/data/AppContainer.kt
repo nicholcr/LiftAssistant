@@ -19,9 +19,11 @@ import com.example.liftassistant.domain.TransactionRunner
 import com.example.liftassistant.domain.exercise.RenameCategory
 import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.domain.exercise.DeleteExercise
+import com.example.liftassistant.domain.exercise.OverrideStats
 import com.example.liftassistant.domain.exercise.SaveExercise
 import com.example.liftassistant.domain.routine.SaveRoutine
 import com.example.liftassistant.domain.workout.DeleteSet
+import com.example.liftassistant.domain.workout.ReplaceWorkoutExercise
 import com.example.liftassistant.domain.workout.EndWorkout
 import com.example.liftassistant.domain.workout.QuickAddExercise
 import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
@@ -42,9 +44,11 @@ interface AppContainer {
     val resolveFlexibleSlot: ResolveFlexibleSlot
     val quickAddExercise: QuickAddExercise
     val deleteSet: DeleteSet
+    val replaceWorkoutExercise: ReplaceWorkoutExercise
     val reorderWorkoutExercises: ReorderWorkoutExercises
     val saveRoutine: SaveRoutine
     val saveExercise: SaveExercise
+    val overrideStats: OverrideStats
     val deleteExercise: DeleteExercise
     val renameCategory: RenameCategory
     val deleteCategory: DeleteCategory
@@ -96,6 +100,9 @@ class AppDataContainer(private val context: Context) : AppContainer {
         QuickAddExercise(exerciseRepository, workoutExerciseRepository, transactionRunner)
     }
     override val deleteSet by lazy { DeleteSet(workoutSetRepository, transactionRunner) }
+    override val replaceWorkoutExercise by lazy {
+        ReplaceWorkoutExercise(workoutExerciseRepository, workoutSetRepository, transactionRunner)
+    }
     override val reorderWorkoutExercises by lazy {
         ReorderWorkoutExercises(workoutExerciseRepository, transactionRunner)
     }
@@ -111,6 +118,7 @@ class AppDataContainer(private val context: Context) : AppContainer {
         )
     }
     override val saveExercise by lazy { SaveExercise(exerciseRepository, transactionRunner) }
+    override val overrideStats by lazy { OverrideStats(exerciseRepository, transactionRunner) }
     override val deleteExercise by lazy { DeleteExercise(exerciseRepository, routineSlotRepository, transactionRunner) }
     override val updateWorkoutDetails by lazy { UpdateWorkoutDetails(workoutRepository) }
     override val endWorkout by lazy {

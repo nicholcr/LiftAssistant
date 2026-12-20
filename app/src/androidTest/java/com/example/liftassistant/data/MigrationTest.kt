@@ -162,6 +162,23 @@ class MigrationTest {
         db.close()
     }
 
+    @Test
+    fun migrateFromVersion5AddsEmptyStatOverrides() {
+        helper.createDatabase(dbName, 5).apply {
+            execSQL("INSERT INTO exercises (id, name, isBodyweight, nameKey, archivedAt) VALUES (1, 'Bench', 0, 'bench', NULL)")
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(dbName, 6, true, *ALL_MIGRATIONS)
+
+        db.query("SELECT name, prOverride, prOverrideAt, latestOverride, latestOverrideAt FROM exercises").use { c ->
+            c.moveToFirst()
+            assertEquals("Bench", c.getString(0))
+            assertEquals(listOf(true, true, true, true), (1..4).map { c.isNull(it) })
+        }
+        db.close()
+    }
+
     /** Opens the migrated file with Room itself, which checks it against the current entities. */
     @Test
     fun roomOpensAMigratedDatabase() {

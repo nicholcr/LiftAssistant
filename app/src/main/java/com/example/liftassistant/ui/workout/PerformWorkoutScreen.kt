@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -79,6 +81,8 @@ fun PerformWorkoutScreen(
     var showEndWorkoutDialog by remember { mutableStateOf(false) }
     var showAddExerciseDialog by remember { mutableStateOf(false) }
     var showEditDetailsDialog by remember { mutableStateOf(false) }
+    var replacing by remember { mutableStateOf<WorkoutExerciseItem?>(null) }
+    var removing by remember { mutableStateOf<WorkoutExerciseItem?>(null) }
     val isEditing = uiState.isEditingFinishedWorkout
 
     LaunchedEffect(uiState.isComplete) {
@@ -176,6 +180,12 @@ fun PerformWorkoutScreen(
                 onAddSet = viewModel::addSet,
                 onUpdateSet = viewModel::updateSet,
                 onToggleComplete = viewModel::toggleComplete,
+                onReplace = { replacing = it },
+                onRemove = { item ->
+                    if (item.sets.any { it.isCompleted }) removing = item
+                    else viewModel.removeExercise(item.workoutExercise.id)
+                },
+                onSkipSlot = viewModel::skipSlot,
                 onDeleteSet = viewModel::deleteSet,
                 onReorder = viewModel::reorderExercises,
                 onResolveSlot = viewModel::resolveSlot,
@@ -213,6 +223,45 @@ fun PerformWorkoutScreen(
         }
     }
 
+    replacing?.let { item ->
+        AddExerciseDialog(
+            exerciseList = uiState.availableExercises.filter { it.exercise.id != item.exercise.id },
+            title = stringResource(R.string.replace_exercise_title, item.exercise.name),
+            onExerciseSelected = { exercise ->
+                viewModel.replaceExercise(item.workoutExercise.id, exercise)
+                replacing = null
+            },
+            onQuickAdd = null,
+            onDismiss = { replacing = null }
+        )
+    }
+
+    removing?.let { item ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(stringResource(R.string.remove_exercise)) },
+            text = {
+                Text(
+                    pluralStringResource(
+                        R.plurals.remove_exercise_confirmation,
+                        item.sets.count { it.isCompleted },
+                        item.exercise.name,
+                        item.sets.count { it.isCompleted }
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removeExercise(item.workoutExercise.id)
+                    removing = null
+                }) { Text(stringResource(R.string.remove)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
+    }
+
     if (showAddExerciseDialog) {
         AddExerciseDialog(
             exerciseList = uiState.availableExercises,
@@ -236,6 +285,9 @@ private fun PerformWorkoutContent(
     onUpdateSet: (WorkoutSet) -> Unit,
     onToggleComplete: (WorkoutSet) -> Unit,
     onDeleteSet: (WorkoutSet) -> Unit,
+    onReplace: (WorkoutExerciseItem) -> Unit,
+    onRemove: (WorkoutExerciseItem) -> Unit,
+    onSkipSlot: (UnresolvedSlotItem) -> Unit,
     onReorder: (Int, Int) -> Unit,
     onResolveSlot: (UnresolvedSlotItem, ExerciseWithCategories) -> Unit,
     contentPadding: PaddingValues,
@@ -272,6 +324,8 @@ private fun PerformWorkoutContent(
                         onUpdateSet = onUpdateSet,
                         onToggleComplete = onToggleComplete,
                         onDeleteSet = onDeleteSet,
+                        onReplace = { onReplace(exerciseItem) },
+                        onRemove = { onRemove(exerciseItem) },
                         dragHandle = {
                             Icon(
                                 imageVector = Icons.Default.DragHandle,
@@ -295,6 +349,7 @@ private fun PerformWorkoutContent(
                     onExerciseSelected = { exercise ->
                         onResolveSlot(unresolvedSlot, exercise)
                     },
+                    onSkip = { onSkipSlot(unresolvedSlot) },
                     modifier = Modifier.padding(
                         dimensionResource(R.dimen.padding_small)
                     )

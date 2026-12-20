@@ -30,10 +30,16 @@ class SaveExercise(
             val id = if (exercise.id == 0) {
                 exerciseRepository.insertExercise(exercise).toInt()
             } else {
-                // Keep fields the form doesn't edit, such as the archive date.
+                // Keep fields this doesn't edit: the archive date and the stat overrides.
                 val stored = exerciseRepository.findExerciseWithCategories(exercise.id)?.exercise
                 exerciseRepository.updateExercise(
-                    exercise.copy(archivedAt = stored?.archivedAt ?: exercise.archivedAt)
+                    exercise.copy(
+                        archivedAt = stored?.archivedAt ?: exercise.archivedAt,
+                        prOverride = stored?.prOverride,
+                        prOverrideAt = stored?.prOverrideAt,
+                        latestOverride = stored?.latestOverride,
+                        latestOverrideAt = stored?.latestOverrideAt
+                    )
                 )
                 exerciseRepository.deleteAllCategoriesForExercise(exercise.id)
                 exercise.id

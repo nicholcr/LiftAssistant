@@ -46,6 +46,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.example.liftassistant.R
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.domain.exercise.DeleteCategory
@@ -104,6 +106,38 @@ fun ExerciseForm(
             Checkbox(
                 checked = formState.isBodyweight,
                 onCheckedChange = null
+            )
+        }
+
+        if (formState.canOverrideStats) {
+            Text(
+                text = stringResource(R.string.stats_override_title),
+                style = MaterialTheme.typography.titleSmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_medium))) {
+                OutlinedTextField(
+                    value = formState.prText,
+                    onValueChange = { onFormStateChange(formState.copy(prText = it)) },
+                    label = { Text(stringResource(R.string.pr_field)) },
+                    singleLine = true,
+                    isError = formState.prText.isNotBlank() && formState.prText.toFloatOrNull() == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = formState.latestText,
+                    onValueChange = { onFormStateChange(formState.copy(latestText = it)) },
+                    label = { Text(stringResource(R.string.latest_field)) },
+                    singleLine = true,
+                    isError = formState.latestText.isNotBlank() && formState.latestText.toFloatOrNull() == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Text(
+                text = stringResource(R.string.stats_override_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 

@@ -211,9 +211,23 @@ internal fun tagIdsNamedBy(label: String, tags: Map<Int, String>): Set<Int> {
     return tags.filterValues { key(it) in keys }.keys
 }
 
+/**
+ * Schema v6: exercises get manual PR and latest-weight overrides, each with the time it was set
+ * (see ExerciseStats). All null, so nothing changes until the user sets one.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `exercises` ADD COLUMN `prOverride` REAL")
+        db.execSQL("ALTER TABLE `exercises` ADD COLUMN `prOverrideAt` INTEGER")
+        db.execSQL("ALTER TABLE `exercises` ADD COLUMN `latestOverride` REAL")
+        db.execSQL("ALTER TABLE `exercises` ADD COLUMN `latestOverrideAt` INTEGER")
+    }
+}
+
 val ALL_MIGRATIONS: Array<Migration> = arrayOf(
     MIGRATION_1_2,
     MIGRATION_2_3,
     MIGRATION_3_4,
-    MIGRATION_4_5
+    MIGRATION_4_5,
+    MIGRATION_5_6
 )
