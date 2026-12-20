@@ -37,11 +37,11 @@ private const val COMPUTED_STATS = """
 """
 
 /**
- * The stats the app shows: computed ones, with the user's overrides on top. A PR override stands
- * unless a heavier set was done in a workout that ended after it was set; a latest-weight override
- * stands until any workout with the exercise ends after it was set.
+ * Computed stats with the user's overrides on top. A PR override stands unless a heavier set was
+ * done in a workout that ended after it was set; a latest-weight override stands until any workout
+ * with the exercise ends after it was set.
  */
-private const val STATS_QUERY = """
+private const val OVERRIDDEN_STATS = """
     SELECT e.id AS exerciseId,
         COALESCE(
             CASE WHEN e.prOverride IS NULL THEN c.prWeight
@@ -64,6 +64,12 @@ private const val STATS_QUERY = """
         GROUP BY s.exerciseId
     ) since ON since.exerciseId = e.id
     WHERE c.exerciseId IS NOT NULL OR e.prOverride IS NOT NULL OR e.latestOverride IS NOT NULL
+"""
+
+/** The stats the app shows. Latest is capped at the PR, so lowering a typo PR lowers both. */
+private const val STATS_QUERY = """
+    SELECT exerciseId, prWeight, MIN(latestWeight, prWeight) AS latestWeight
+    FROM ($OVERRIDDEN_STATS)
 """
 
 @Dao

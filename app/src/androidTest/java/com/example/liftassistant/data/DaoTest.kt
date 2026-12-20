@@ -252,6 +252,15 @@ class DaoTest {
     }
 
     @Test
+    fun latestIsCappedAtALoweredPr() = runTest {
+        val bench = exercise("Bench")
+        set(workoutExercise(workout(date = 1_000, endTime = 2_000), bench, order = 0), order = 0, reps = 5, weight = 1600f)
+        val stored = db.exerciseDao().findExerciseWithCategories(bench)!!.exercise
+        db.exerciseDao().update(stored.copy(prOverride = 185f, prOverrideAt = Date(5_000)))
+        assertEquals(ExerciseStats(bench, prWeight = 185f, latestWeight = 185f), stats(bench))
+    }
+
+    @Test
     fun overridesGiveStatsWithoutHistory() = runTest {
         val squat = exercise("Squat")
         val stored = db.exerciseDao().findExerciseWithCategories(squat)!!.exercise
