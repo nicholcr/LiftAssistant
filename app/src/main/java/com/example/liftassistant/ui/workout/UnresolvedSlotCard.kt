@@ -40,7 +40,8 @@ import com.example.liftassistant.data.ExerciseWithCategories
 internal fun UnresolvedSlotCard(
     unresolvedSlot: UnresolvedSlotItem,
     onExerciseSelected: (ExerciseWithCategories) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSkip: () -> Unit = {}
 ) {
     var showExercisePicker by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -87,6 +88,7 @@ internal fun UnresolvedSlotCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+                TextButton(onClick = onSkip) { Text(stringResource(R.string.skip_slot)) }
             }
             unresolvedSlot.routineSlot.note?.let { note ->
                 Text(

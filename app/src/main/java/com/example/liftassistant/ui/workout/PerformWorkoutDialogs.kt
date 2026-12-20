@@ -156,8 +156,9 @@ internal fun TypoCheckDialog(
 internal fun AddExerciseDialog(
     exerciseList: List<ExerciseWithCategories>,
     onExerciseSelected: (ExerciseWithCategories) -> Unit,
-    onQuickAdd: (String) -> Unit,
-    onDismiss: () -> Unit
+    onQuickAdd: ((String) -> Unit)?,
+    onDismiss: () -> Unit,
+    title: String = stringResource(R.string.add_exercise)
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val newExerciseLabel = stringResource(R.string.new_exercise)
@@ -170,7 +171,7 @@ internal fun AddExerciseDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_exercise)) },
+        title = { Text(title) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(
@@ -222,6 +223,7 @@ internal fun AddExerciseDialog(
                         HorizontalDivider()
                     }
                 }
+                if (onQuickAdd != null) {
                 HorizontalDivider()
                 TextButton(
                     onClick = {
@@ -244,6 +246,7 @@ internal fun AddExerciseDialog(
                             start = dimensionResource(R.dimen.padding_small)
                         )
                     )
+                }
                 }
             }
         },

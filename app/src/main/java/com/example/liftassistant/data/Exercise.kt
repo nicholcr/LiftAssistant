@@ -25,6 +25,12 @@ data class Exercise(
     val isBodyweight: Boolean = false,
     val nameKey: String? = null,
     val archivedAt: Date? = null,
+    /** A PR the user typed in; it stands until a heavier set is done after [prOverrideAt]. */
+    val prOverride: Float? = null,
+    val prOverrideAt: Date? = null,
+    /** A latest weight the user typed in; it stands until a workout ends after [latestOverrideAt]. */
+    val latestOverride: Float? = null,
+    val latestOverrideAt: Date? = null,
 ) {
     val isArchived: Boolean
         get() = archivedAt != null

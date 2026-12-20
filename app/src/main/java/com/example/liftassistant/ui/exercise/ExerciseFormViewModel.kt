@@ -11,7 +11,9 @@ import com.example.liftassistant.data.repos.CategoryRepository
 import com.example.liftassistant.data.repos.ExerciseRepository
 import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.domain.exercise.RenameCategory
+import com.example.liftassistant.domain.exercise.OverrideStats
 import com.example.liftassistant.domain.exercise.SaveExercise
+import com.example.liftassistant.domain.workout.ExerciseCardRules
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -27,6 +29,7 @@ class ExerciseFormViewModel(
     private val exerciseRepository: ExerciseRepository,
     private val categoryRepository: CategoryRepository,
     private val saveExerciseUseCase: SaveExercise,
+    private val overrideStats: OverrideStats,
     private val renameCategoryUseCase: RenameCategory,
     private val deleteCategoryUseCase: DeleteCategory,
     savedStateHandle: SavedStateHandle
@@ -59,7 +62,13 @@ class ExerciseFormViewModel(
                 .getExerciseWithCategoriesStream(exerciseId)
                 .filterNotNull()
                 .first()
+            val stats = exerciseRepository.getExerciseStatsStream().first()[exerciseId]
             formState = ExerciseFormState(
+                prText = stats?.prWeight?.let(ExerciseCardRules::formatWeight).orEmpty(),
+                latestText = stats?.latestWeight?.let(ExerciseCardRules::formatWeight).orEmpty(),
+                loadedPr = stats?.prWeight,
+                loadedLatest = stats?.latestWeight,
+                canOverrideStats = true,
                 name = exerciseWithCategories.exercise.name,
                 isBodyweight = exerciseWithCategories.exercise.isBodyweight,
                 selectedCategories = exerciseWithCategories.categories,
@@ -74,7 +83,16 @@ class ExerciseFormViewModel(
     }
 
     private fun validateInput(state: ExerciseFormState): Boolean {
-        return state.name.isNotBlank()
+        return state.name.isNotBlank() &&
+            (state.prText.isBlank() || state.prText.toFloatOrNull() != null) &&
+            (state.latestText.isBlank() || state.latestText.toFloatOrNull() != null)
+    }
+
+    /** Unchanged → keep; cleared → back to the logged sets; a new number → override. */
+    private fun statChange(text: String, loaded: Float?): OverrideStats.Change {
+        if (text.isBlank()) return if (loaded == null) OverrideStats.Change.Keep else OverrideStats.Change.Clear
+        val weight = text.toFloatOrNull() ?: return OverrideStats.Change.Keep
+        return if (weight == loaded) OverrideStats.Change.Keep else OverrideStats.Change.Set(weight)
     }
 
     /** Saves the exercise and returns true, or returns false and shows why it can't be saved. */
@@ -85,7 +103,16 @@ class ExerciseFormViewModel(
             formState.selectedCategories.map { it.id }
         )
         return when (result) {
-            is SaveExercise.Result.Saved -> true
+            is SaveExercise.Result.Saved -> {
+                if (formState.canOverrideStats) {
+                    overrideStats(
+                        result.id,
+                        pr = statChange(formState.prText, formState.loadedPr),
+                        latest = statChange(formState.latestText, formState.loadedLatest)
+                    )
+                }
+                true
+            }
             is SaveExercise.Result.NameTaken -> {
                 formState = formState.copy(nameTakenBy = result.existingName)
                 false

@@ -231,6 +231,35 @@ class DaoTest {
     }
 
     @Test
+    fun statOverridesHoldUntilBeatenOrSuperseded() = runTest {
+        val bench = exercise("Bench")
+        // A typo made the computed PR 1600; latest 155.
+        set(workoutExercise(workout(date = 1_000, endTime = 2_000), bench, order = 0), order = 0, reps = 5, weight = 1600f)
+        set(workoutExercise(workout(date = 3_000, endTime = 4_000), bench, order = 0), order = 0, reps = 5, weight = 155f)
+        val stored = db.exerciseDao().findExerciseWithCategories(bench)!!.exercise
+        db.exerciseDao().update(
+            stored.copy(prOverride = 185f, prOverrideAt = Date(5_000), latestOverride = 160f, latestOverrideAt = Date(5_000))
+        )
+        assertEquals(ExerciseStats(bench, prWeight = 185f, latestWeight = 160f), stats(bench))
+
+        // A lighter set later: PR override stands, latest moves on.
+        set(workoutExercise(workout(date = 6_000, endTime = 7_000), bench, order = 0), order = 0, reps = 5, weight = 165f)
+        assertEquals(ExerciseStats(bench, prWeight = 185f, latestWeight = 165f), stats(bench))
+
+        // A heavier set later beats the override.
+        set(workoutExercise(workout(date = 8_000, endTime = 9_000), bench, order = 0), order = 0, reps = 3, weight = 190f)
+        assertEquals(ExerciseStats(bench, prWeight = 190f, latestWeight = 190f), stats(bench))
+    }
+
+    @Test
+    fun overridesGiveStatsWithoutHistory() = runTest {
+        val squat = exercise("Squat")
+        val stored = db.exerciseDao().findExerciseWithCategories(squat)!!.exercise
+        db.exerciseDao().update(stored.copy(prOverride = 315f, prOverrideAt = Date(1_000)))
+        assertEquals(ExerciseStats(squat, prWeight = 315f, latestWeight = 315f), stats(squat))
+    }
+
+    @Test
     fun noStatsWithoutHistory() = runTest {
         assertNull(stats(exercise("Squat")))
     }

@@ -22,11 +22,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconToggleButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,7 +70,9 @@ internal fun WorkoutExerciseCard(
     onToggleComplete: (WorkoutSet) -> Unit,
     onDeleteSet: (WorkoutSet) -> Unit,
     dragHandle: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onReplace: () -> Unit = {},
+    onRemove: () -> Unit = {}
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -76,7 +81,9 @@ internal fun WorkoutExerciseCard(
         Column {
             ExerciseCardHeader(
                 exerciseItem = exerciseItem,
-                dragHandle = dragHandle
+                dragHandle = dragHandle,
+                onReplace = onReplace,
+                onRemove = onRemove
             )
             HorizontalDivider()
             ExerciseCardSetRows(
@@ -96,8 +103,11 @@ internal fun WorkoutExerciseCard(
 private fun ExerciseCardHeader(
     exerciseItem: WorkoutExerciseItem,
     dragHandle: @Composable () -> Unit,
+    onReplace: () -> Unit,
+    onRemove: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showMenu by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -131,6 +141,24 @@ private fun ExerciseCardHeader(
                     )
                 }
                 exerciseItem.recommendation?.let { RecommendationLabel(it) }
+            }
+        }
+        Box {
+            IconButton(onClick = { showMenu = true }) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = stringResource(R.string.exercise_options)
+                )
+            }
+            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.replace_exercise)) },
+                    onClick = { showMenu = false; onReplace() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.remove_exercise)) },
+                    onClick = { showMenu = false; onRemove() }
+                )
             }
         }
         dragHandle()

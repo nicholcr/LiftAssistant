@@ -16,6 +16,7 @@ import com.example.liftassistant.data.repos.WorkoutExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
 import com.example.liftassistant.data.repos.WorkoutSetRepository
 import com.example.liftassistant.domain.workout.DeleteSet
+import com.example.liftassistant.domain.workout.ReplaceWorkoutExercise
 import com.example.liftassistant.domain.workout.EndWorkout
 import com.example.liftassistant.domain.workout.QuickAddExercise
 import com.example.liftassistant.domain.workout.ReorderWorkoutExercises
@@ -139,6 +140,7 @@ class PerformWorkoutViewModel(
     private val resolveFlexibleSlot: ResolveFlexibleSlot,
     private val quickAdd: QuickAddExercise,
     private val deleteSetUseCase: DeleteSet,
+    private val replaceWorkoutExercise: ReplaceWorkoutExercise,
     private val reorderWorkoutExercises: ReorderWorkoutExercises,
     private val endWorkoutUseCase: EndWorkout,
     private val updateWorkoutDetails: UpdateWorkoutDetails,
@@ -371,6 +373,29 @@ class PerformWorkoutViewModel(
         // A set ticked while editing a finished workout counts as done when that workout ended.
         val completedAt = workout.endTime ?: Date()
         viewModelScope.launch { workoutSetRepository.updateWorkoutSet(set.copy(completedAt = completedAt)) }
+    }
+
+    /** Removes an exercise (or skips a routine slot) from the workout, with its sets (R-WO-11). */
+    fun removeExercise(workoutExerciseId: Int) {
+        val workoutExercise = uiState.value.exerciseItems.find { it.workoutExercise.id == workoutExerciseId }?.workoutExercise
+            ?: return
+        viewModelScope.launch { workoutExerciseRepository.deleteWorkoutExercise(workoutExercise) }
+    }
+
+    fun skipSlot(unresolvedSlot: UnresolvedSlotItem) {
+        viewModelScope.launch {
+            workoutExerciseRepository.findExercisesForWorkout(uiState.value.workout?.id ?: return@launch)
+                .find { it.id == unresolvedSlot.workoutExerciseId }
+                ?.let { workoutExerciseRepository.deleteWorkoutExercise(it) }
+        }
+    }
+
+    /** Swaps an exercise for another, routine slot or not; its sets move to the new one. */
+    fun replaceExercise(workoutExerciseId: Int, exercise: ExerciseWithCategories) {
+        viewModelScope.launch {
+            prefilled.remove(workoutExerciseId)
+            replaceWorkoutExercise(workoutExerciseId, exercise.exercise.id)
+        }
     }
 
     fun deleteSet(workoutSet: WorkoutSet) {

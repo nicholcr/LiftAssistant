@@ -40,6 +40,7 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.exerciseRepository,
                 liftAssistantApplication().container.categoryRepository,
                 liftAssistantApplication().container.saveExercise,
+                liftAssistantApplication().container.overrideStats,
                 liftAssistantApplication().container.renameCategory,
                 liftAssistantApplication().container.deleteCategory,
                 this.createSavedStateHandle()
@@ -82,6 +83,7 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.resolveFlexibleSlot,
                 liftAssistantApplication().container.quickAddExercise,
                 liftAssistantApplication().container.deleteSet,
+                liftAssistantApplication().container.replaceWorkoutExercise,
                 liftAssistantApplication().container.reorderWorkoutExercises,
                 liftAssistantApplication().container.endWorkout,
                 liftAssistantApplication().container.updateWorkoutDetails,

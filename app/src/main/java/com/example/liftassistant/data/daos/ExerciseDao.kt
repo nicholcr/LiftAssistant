@@ -15,7 +15,7 @@ import com.example.liftassistant.data.ExerciseWithCategories
 import kotlinx.coroutines.flow.Flow
 
 private const val COUNTED_SETS = """
-    SELECT we.exerciseId AS exerciseId, w.date AS date, ws.weight AS weight
+    SELECT we.exerciseId AS exerciseId, w.date AS date, w.endTime AS endTime, ws.weight AS weight
     FROM workout_sets ws
     INNER JOIN workout_exercises we ON ws.workoutExerciseId = we.id
     INNER JOIN workouts w ON we.workoutId = w.id
@@ -23,15 +23,47 @@ private const val COUNTED_SETS = """
         AND we.exerciseId IS NOT NULL
 """
 
-private const val STATS_QUERY = """
+/** PR and latest weight computed from sets alone, plus when the most recent such workout ended. */
+private const val COMPUTED_STATS = """
     SELECT s.exerciseId AS exerciseId,
         MAX(s.weight) AS prWeight,
-        MAX(CASE WHEN s.date = recent.date THEN s.weight END) AS latestWeight
+        MAX(CASE WHEN s.date = recent.date THEN s.weight END) AS latestWeight,
+        MAX(s.endTime) AS lastEnd
     FROM ($COUNTED_SETS) s
     INNER JOIN (
         SELECT exerciseId, MAX(date) AS date FROM ($COUNTED_SETS) GROUP BY exerciseId
     ) recent ON recent.exerciseId = s.exerciseId
     GROUP BY s.exerciseId
+"""
+
+/**
+ * The stats the app shows: computed ones, with the user's overrides on top. A PR override stands
+ * unless a heavier set was done in a workout that ended after it was set; a latest-weight override
+ * stands until any workout with the exercise ends after it was set.
+ */
+private const val STATS_QUERY = """
+    SELECT e.id AS exerciseId,
+        COALESCE(
+            CASE WHEN e.prOverride IS NULL THEN c.prWeight
+                ELSE MAX(e.prOverride, COALESCE(since.prWeight, e.prOverride)) END,
+            e.latestOverride
+        ) AS prWeight,
+        COALESCE(
+            CASE WHEN e.latestOverride IS NOT NULL
+                    AND (c.lastEnd IS NULL OR c.lastEnd <= e.latestOverrideAt) THEN e.latestOverride
+                ELSE c.latestWeight END,
+            e.prOverride
+        ) AS latestWeight
+    FROM exercises e
+    LEFT JOIN ($COMPUTED_STATS) c ON c.exerciseId = e.id
+    LEFT JOIN (
+        SELECT s.exerciseId AS exerciseId, MAX(s.weight) AS prWeight
+        FROM ($COUNTED_SETS) s
+        INNER JOIN exercises ex ON ex.id = s.exerciseId
+        WHERE ex.prOverrideAt IS NOT NULL AND s.endTime > ex.prOverrideAt
+        GROUP BY s.exerciseId
+    ) since ON since.exerciseId = e.id
+    WHERE c.exerciseId IS NOT NULL OR e.prOverride IS NOT NULL OR e.latestOverride IS NOT NULL
 """
 
 @Dao
