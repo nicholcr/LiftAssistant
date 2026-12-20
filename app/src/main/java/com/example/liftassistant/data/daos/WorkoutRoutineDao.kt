@@ -21,7 +21,7 @@ interface WorkoutRoutineDao {
     suspend fun delete(workoutRoutine: WorkoutRoutine)
 
     @Query("SELECT * from workout_routines WHERE id = :id")
-    fun getWorkoutRoutine(id: Int): Flow<WorkoutRoutine>
+    fun getWorkoutRoutine(id: Int): Flow<WorkoutRoutine?>
 
     @Query("SELECT * FROM workout_routines ORDER BY name ASC")
     fun getAllWorkoutRoutine(): Flow<List<WorkoutRoutine>>

@@ -259,6 +259,17 @@ class DaoTest {
         assertEquals(ExerciseStats(squat, prWeight = 315f, latestWeight = 315f), stats(squat))
     }
 
+    /** Regression: deleting the workout a summary screen was showing crashed the app. */
+    @Test
+    fun observingADeletedWorkoutOrRoutineEmitsNull() = runTest {
+        val workoutId = workout(date = 1_000)
+        val routineId = routine()
+        db.workoutDao().delete(db.workoutDao().getWorkout(workoutId).first()!!)
+        db.workoutRoutineDao().delete(db.workoutRoutineDao().getWorkoutRoutine(routineId).first()!!)
+        assertNull(db.workoutDao().getWorkout(workoutId).first())
+        assertNull(db.workoutRoutineDao().getWorkoutRoutine(routineId).first())
+    }
+
     @Test
     fun noStatsWithoutHistory() = runTest {
         assertNull(stats(exercise("Squat")))
@@ -296,7 +307,7 @@ class DaoTest {
         val weId = workoutExercise(workoutId, bench, order = 0)
         set(weId, order = 0, reps = 5, weight = 135f)
 
-        db.workoutDao().delete(db.workoutDao().getWorkout(workoutId).first())
+        db.workoutDao().delete(db.workoutDao().getWorkout(workoutId).first()!!)
 
         assertTrue(db.workoutExerciseDao().getExercisesForWorkout(workoutId).first().isEmpty())
         assertTrue(db.workoutSetDao().getSetsForWorkoutExercise(weId).first().isEmpty())
@@ -322,8 +333,8 @@ class DaoTest {
             Workout(name = "Upper", routineUsedId = routineId, endTime = Date())
         ).toInt()
 
-        db.workoutRoutineDao().delete(db.workoutRoutineDao().getWorkoutRoutine(routineId).first())
+        db.workoutRoutineDao().delete(db.workoutRoutineDao().getWorkoutRoutine(routineId).first()!!)
 
-        assertNull(db.workoutDao().getWorkout(workoutId).first().routineUsedId)
+        assertNull(db.workoutDao().getWorkout(workoutId).first()!!.routineUsedId)
     }
 }
