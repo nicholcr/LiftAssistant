@@ -39,7 +39,9 @@ class RestTimer(
 
     private fun load(): RestTimerState {
         val duration = prefs.getInt(KEY_DURATION, RestTimerMath.DEFAULT_SECONDS)
-        val endAt = prefs.getLong(KEY_END_AT, 0L).takeIf { it > now() }
+        // Keep an end time that has passed: when the alarm starts a fresh process, onAlarm() still
+        // has to alert and clear the countdown notification.
+        val endAt = prefs.getLong(KEY_END_AT, 0L).takeIf { it > 0L }
         return RestTimerState(RestTimerMath.clamp(duration), endAt)
     }
 
@@ -88,6 +90,18 @@ class RestTimer(
         notifications.alertDone()
     }
 
+    /**
+     * Clears a timer that ended long ago without its alarm being handled (the app was force-stopped,
+     * which removes alarms), so it doesn't show as running at 0:00. No alert: it would be late.
+     */
+    fun clearIfExpired() {
+        val endAt = _state.value.endAtMillis ?: return
+        if (now() - endAt < EXPIRED_AFTER_MILLIS) return
+        save(_state.value.copy(endAtMillis = null))
+        alarmManager.cancel(finishIntent())
+        notifications.cancelRunning()
+    }
+
     @SuppressLint("MissingPermission") // USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM are declared; checked below.
     private fun scheduleAlarm(endAt: Long) {
         val intent = finishIntent()
@@ -110,5 +124,6 @@ class RestTimer(
         const val KEY_DURATION = "duration_seconds"
         const val KEY_END_AT = "end_at_millis"
         const val REQUEST_FINISH = 1
+        const val EXPIRED_AFTER_MILLIS = 5_000L
     }
 }

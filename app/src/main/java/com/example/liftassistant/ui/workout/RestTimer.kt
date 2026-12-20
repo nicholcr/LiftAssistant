@@ -94,9 +94,11 @@ internal fun RestTimerFab(
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.endAtMillis) {
+        timer.clearIfExpired()
         while (state.isRunning) {
             now = System.currentTimeMillis()
             delay(250L)
+            timer.clearIfExpired()
         }
     }
     val remaining = state.endAtMillis?.let { RestTimerMath.remainingSeconds(it, now) } ?: 0
@@ -191,12 +193,19 @@ private fun RestTimerDialDialog(
 ) {
     val dial = remember { RestTimerMath.Dial(initialSeconds) }
     var seconds by remember { mutableIntStateOf(dial.seconds) }
-    var typingMinutes by remember { mutableStateOf(false) }
+    /** Minutes being typed in the centre, or null when not typing. */
+    var minutesText by remember { mutableStateOf<String?>(null) }
     val view = LocalView.current
 
     fun update(newSeconds: Int) {
         haptic(view, RestTimerMath.hapticFor(seconds, newSeconds))
         seconds = newSeconds
+    }
+
+    /** Applies typed minutes, so Done or a turn of the dial never drops them. */
+    fun applyTypedMinutes() {
+        minutesText?.let { update(dial.setMinutes(it.toIntOrNull() ?: 0)) }
+        minutesText = null
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -210,23 +219,25 @@ private fun RestTimerDialDialog(
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.size(260.dp)) {
                     DialFace(
                         seconds = seconds,
-                        onTurn = { from, to -> update(dial.turn(from, to)) },
+                        onTurn = { from, to ->
+                            applyTypedMinutes()
+                            update(dial.turn(from, to))
+                        },
                         modifier = Modifier.size(260.dp)
                     )
-                    if (typingMinutes) {
+                    val typed = minutesText
+                    if (typed != null) {
                         MinutesField(
-                            initialMinutes = seconds / 60,
-                            onDone = { minutes ->
-                                update(dial.setMinutes(minutes))
-                                typingMinutes = false
-                            }
+                            text = typed,
+                            onTextChange = { minutesText = it },
+                            onDone = ::applyTypedMinutes
                         )
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = "${seconds / 60}",
                                 style = MaterialTheme.typography.displayMedium,
-                                modifier = Modifier.clickable { typingMinutes = true }
+                                modifier = Modifier.clickable { minutesText = (seconds / 60).toString() }
                             )
                             Text(
                                 text = ":%02d".format(seconds % 60),
@@ -245,7 +256,10 @@ private fun RestTimerDialDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-                    TextButton(onClick = { onDone(seconds) }) { Text(stringResource(R.string.done)) }
+                    TextButton(onClick = {
+                        applyTypedMinutes()
+                        onDone(dial.seconds)
+                    }) { Text(stringResource(R.string.done)) }
                 }
             }
         }
@@ -316,17 +330,16 @@ private fun DialFace(
 }
 
 @Composable
-private fun MinutesField(initialMinutes: Int, onDone: (Int) -> Unit) {
-    var text by remember { mutableStateOf(initialMinutes.toString()) }
+private fun MinutesField(text: String, onTextChange: (String) -> Unit, onDone: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     OutlinedTextField(
         value = text,
-        onValueChange = { new -> if (new.length <= 2 && new.all(Char::isDigit)) text = new },
+        onValueChange = { new -> if (new.length <= 2 && new.all(Char::isDigit)) onTextChange(new) },
         label = { Text(stringResource(R.string.timer_minutes)) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone(text.toIntOrNull() ?: 0) }),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier
             .width(120.dp)
             .focusRequester(focus)

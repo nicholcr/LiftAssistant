@@ -35,8 +35,12 @@ class RestTimerNotifications(private val context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val system = context.getSystemService(NotificationManager::class.java)
         system.createNotificationChannel(
-            NotificationChannel(CHANNEL_RUNNING, context.getString(R.string.timer_channel_running), NotificationManager.IMPORTANCE_LOW).apply {
+            // Default importance without sound, so the countdown sits with other notifications
+            // (not collapsed under "Silent") and its buttons show.
+            NotificationChannel(CHANNEL_RUNNING, context.getString(R.string.timer_channel_running), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
             }
         )
         system.createNotificationChannel(
@@ -142,7 +146,7 @@ class RestTimerNotifications(private val context: Context) {
     }
 
     private companion object {
-        const val CHANNEL_RUNNING = "rest_timer_running"
+        const val CHANNEL_RUNNING = "rest_timer_countdown"
         const val CHANNEL_DONE = "rest_timer_done"
         const val ID_RUNNING = 1001
         const val ID_DONE = 1002
