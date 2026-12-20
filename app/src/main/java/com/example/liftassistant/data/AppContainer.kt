@@ -1,6 +1,7 @@
 package com.example.liftassistant.data
 
 import android.content.Context
+import com.example.liftassistant.timer.RestTimer
 import com.example.liftassistant.data.repos.CategoryRepository
 import com.example.liftassistant.data.repos.ExerciseRepository
 import com.example.liftassistant.data.repos.OfflineCategoryRepository
@@ -32,6 +33,7 @@ import com.example.liftassistant.domain.workout.StartWorkout
 import com.example.liftassistant.domain.workout.UpdateWorkoutDetails
 
 interface AppContainer {
+    val restTimer: RestTimer
     val categoryRepository: CategoryRepository
     val exerciseRepository: ExerciseRepository
     val workoutRepository: WorkoutRepository
@@ -57,6 +59,7 @@ interface AppContainer {
 }
 
 class AppDataContainer(private val context: Context) : AppContainer {
+    override val restTimer by lazy { RestTimer(context) }
     private val transactionRunner: TransactionRunner by lazy {
         RoomTransactionRunner(LiftAssistantDatabase.getDatabase(context))
     }

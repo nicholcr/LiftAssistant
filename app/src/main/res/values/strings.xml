@@ -164,4 +164,15 @@
     <string name="pr_field">PR (lb)</string>
     <string name="latest_field">Latest (lb)</string>
     <string name="stats_override_help">Fix a wrong value here. A new PR stays until you lift heavier, and a new latest weight until your next workout with this exercise. Clear a field to go back to your logged sets.</string>
+    <string name="timer_channel_running">Rest timer running</string>
+    <string name="timer_channel_done">Rest timer finished</string>
+    <string name="timer_running_title">Rest</string>
+    <string name="timer_done_title">Rest is over</string>
+    <string name="timer_done_text">Time for your next set.</string>
+    <string name="timer_add_30">+30 s</string>
+    <string name="timer_dial_title">Rest duration</string>
+    <string name="timer_dial_hint">Turn the dial to change the time. Tap the minutes to type them.</string>
+    <string name="timer_minutes">Minutes</string>
+    <string name="timer_start_description">Start rest timer, %s</string>
+    <string name="timer_cancel_description">Cancel rest timer, %s left</string>
 </resources>
