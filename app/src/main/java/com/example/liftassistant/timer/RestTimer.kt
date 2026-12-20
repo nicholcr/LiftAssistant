@@ -86,20 +86,28 @@ class RestTimer(
             return
         }
         save(_state.value.copy(endAtMillis = null))
+        alarmManager.cancel(finishIntent())
         notifications.cancelRunning()
         notifications.alertDone()
     }
 
     /**
-     * Clears a timer that ended long ago without its alarm being handled (the app was force-stopped,
-     * which removes alarms), so it doesn't show as running at 0:00. No alert: it would be late.
+     * Called while the app is open, so the alert never waits on a late alarm broadcast. At zero it
+     * finishes the timer like the alarm does; a timer that ended long ago without being handled
+     * (the app was force-stopped, which removes alarms) is cleared without a stale alert.
      */
-    fun clearIfExpired() {
+    fun checkFinished() {
         val endAt = _state.value.endAtMillis ?: return
-        if (now() - endAt < EXPIRED_AFTER_MILLIS) return
-        save(_state.value.copy(endAtMillis = null))
-        alarmManager.cancel(finishIntent())
-        notifications.cancelRunning()
+        val overdue = now() - endAt
+        when {
+            overdue < 0 -> Unit
+            overdue < STALE_AFTER_MILLIS -> onAlarm()
+            else -> {
+                save(_state.value.copy(endAtMillis = null))
+                alarmManager.cancel(finishIntent())
+                notifications.cancelRunning()
+            }
+        }
     }
 
     @SuppressLint("MissingPermission") // USE_EXACT_ALARM / SCHEDULE_EXACT_ALARM are declared; checked below.
@@ -124,6 +132,6 @@ class RestTimer(
         const val KEY_DURATION = "duration_seconds"
         const val KEY_END_AT = "end_at_millis"
         const val REQUEST_FINISH = 1
-        const val EXPIRED_AFTER_MILLIS = 5_000L
+        const val STALE_AFTER_MILLIS = 60_000L
     }
 }

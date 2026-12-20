@@ -94,11 +94,11 @@ internal fun RestTimerFab(
 
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.endAtMillis) {
-        timer.clearIfExpired()
+        timer.checkFinished()
         while (state.isRunning) {
             now = System.currentTimeMillis()
             delay(250L)
-            timer.clearIfExpired()
+            timer.checkFinished()
         }
     }
     val remaining = state.endAtMillis?.let { RestTimerMath.remainingSeconds(it, now) } ?: 0
