@@ -62,7 +62,16 @@ fun ExerciseFormScreenshot() {
 @PreviewTest
 @PhonePreviews
 @Composable
-fun RoutineFormScreenshot() {
+fun RoutineFormScreenshot() = RoutineFormSample(expandedOrder = 0)
+
+/** A routine exercise whose three sets all share an 8–12 range. */
+@PreviewTest
+@PhonePreviews
+@Composable
+fun RoutineFormRepRangeScreenshot() = RoutineFormSample(expandedOrder = 1)
+
+@Composable
+private fun RoutineFormSample(expandedOrder: Int) {
     LiftAssistantTheme {
         Scaffold(
             topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.edit_routine), canNavigateBack = true, actions = { SaveButton(enabled = true, onClick = {}) }) },
@@ -78,8 +87,8 @@ fun RoutineFormScreenshot() {
                 formState = RoutineFormState(
                     name = "Upper A",
                     slots = listOf(
-                        RoutineSlotFormState(order = 0, setScheme = "3x5", fixedExercise = Exercise(1, "Bench Press"), isValid = true),
-                        RoutineSlotFormState(order = 1, setScheme = "3x8-12", fixedExercise = Exercise(2, "Barbell Row"), note = "Pause at the top", isValid = true),
+                        RoutineSlotFormState(order = 0, setScheme = "2x5, 1x5+", fixedExercise = Exercise(1, "Bench Press"), isValid = true),
+                        RoutineSlotFormState(order = 1, setScheme = "3x8-12", fixedExercise = Exercise(2, "Lat Pulldown"), note = "Pause at the bottom", isValid = true),
                         RoutineSlotFormState(order = 2, setScheme = "3x8-12", fixedExercise = Exercise(3, "Overhead Press"), isValid = true),
                         RoutineSlotFormState(order = 3, setScheme = "2x12-15", slotType = SlotType.Flexible, name = "Arms", tags = listOf(tags[4], tags[5]), isValid = true),
                     ),
@@ -93,7 +102,7 @@ fun RoutineFormScreenshot() {
                 onSlotReorder = { _, _ -> },
                 contentPadding = padding,
                 modifier = Modifier.fillMaxSize(),
-                initiallyExpandedOrder = 1
+                initiallyExpandedOrder = expandedOrder
             )
         }
     }

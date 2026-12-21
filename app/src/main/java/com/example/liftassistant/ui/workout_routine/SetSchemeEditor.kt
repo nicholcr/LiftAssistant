@@ -59,8 +59,21 @@ fun SetSchemeEditor(
         update(groups.toMutableList().also { it[index] = group })
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        var firstSet = 1
         groups.forEachIndexed { index, group ->
-            if (index > 0) HorizontalDivider()
+            if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.small))
+            // With more than one group, name the sets each covers ("Sets 1–2", "Set 3") so it is
+            // clear that range and AMRAP apply to those sets only.
+            if (groups.size > 1) {
+                val lastSet = firstSet + group.sets - 1
+                Text(
+                    text = if (group.sets == 1) stringResource(R.string.set_group_single, firstSet)
+                    else stringResource(R.string.set_group_range, firstSet, lastSet),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            firstSet += group.sets
             SetGroupRow(
                 group = group,
                 canRemove = groups.size > 1,

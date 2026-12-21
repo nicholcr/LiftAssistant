@@ -101,7 +101,9 @@
     <string name="reps_max_label">Up to</string>
     <string name="rep_range">Rep range</string>
     <string name="amrap">AMRAP</string>
-    <string name="add_set_group">Add more sets</string>
+    <string name="add_set_group">Add sets with different reps</string>
+    <string name="set_group_single">Set %d</string>
+    <string name="set_group_range">Sets %1$d–%2$d</string>
     <string name="remove_set_group">Remove these sets</string>
     <string name="decrease">Decrease %s</string>
     <string name="increase">Increase %s</string>
