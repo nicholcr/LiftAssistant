@@ -257,4 +257,16 @@
     <string name="no_exercise_history_title">No history yet</string>
     <string name="no_exercise_history">Complete sets of this exercise in a workout and they\'ll show up here.</string>
     <string name="view_history">View history</string>
+    <string name="chart_metric_top_weight">Top weight</string>
+    <string name="chart_metric_added_weight">Added weight</string>
+    <string name="chart_metric_volume">Volume</string>
+    <string name="chart_metric_reps">Reps</string>
+    <string name="chart_range_1m">1M</string>
+    <string name="chart_range_3m">3M</string>
+    <string name="chart_range_6m">6M</string>
+    <string name="chart_range_1y">1Y</string>
+    <string name="chart_range_all">All</string>
+    <string name="chart_new_best">New best</string>
+    <string name="chart_reps_suffix">reps</string>
+    <string name="chart_no_workouts_in_range">No workouts in this range.</string>
 </resources>
