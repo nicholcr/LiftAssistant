@@ -129,6 +129,10 @@ fun LiftAssistantNavHost(
         NavHost(
             navController = navController,
             startDestination = BottomNavItem.History.route,
+            enterTransition = NavTransitions.enter,
+            exitTransition = NavTransitions.exit,
+            popEnterTransition = NavTransitions.popEnter,
+            popExitTransition = NavTransitions.popExit,
             // Each screen's own Scaffold handles the status bar; consuming the shell's padding
             // here stops the screens from padding for the status bar a second time.
             modifier = modifier
