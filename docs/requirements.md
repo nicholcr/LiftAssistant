@@ -19,7 +19,8 @@ naming, wearables. Progress tracking and charts were added to scope on 2026-12-2
 
 ## 2. Navigation
 
-- R-NAV-1: Three bottom tabs: **History** (start screen), **Exercises**, **Routines**.
+- R-NAV-1: Four bottom tabs: **History** (start screen), **Exercises**, **Routines**,
+  **Progress** (added 2026-12-21, section 9.2).
 - R-NAV-2: While a workout is in progress, a banner above the bottom bar shows on every
   screen except the workout screen. Tapping it resumes the workout.
 
@@ -326,9 +327,20 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
 
 ### 9.2 Progress tab
 
-- R-PG-10: A fourth bottom tab, Progress (decided 2026-12-21): week and month totals,
-  workouts per week, a consistency calendar with streaks, sets per tag and recent PRs.
-  Details are in the plan and will be written here when it is built.
+- R-PG-10: A fourth bottom tab, Progress (decided 2026-12-21), after Routines. Weeks
+  start on Monday; a workout counts on the day it started. Only finished workouts count.
+- R-PG-11: A This week / This month switch over four tiles: workouts, time (sum of
+  durations), completed sets and volume (lb, weight × reps over completed sets with added
+  weight, as the workout summary counts it). Each tile shows the whole previous week or
+  month underneath ("Last week 4").
+- R-PG-12: "Workouts per week": bars for the last 12 weeks including empty ones, this week
+  last and lighter while it is under way, with a dashed line at the average of the 11
+  finished weeks.
+- R-PG-13: "Consistency": a calendar of the last 26 weeks (a column per week, Monday on
+  top), filled squares on workout days, today outlined, month names above. Below it, the
+  current and longest streak in weeks. A week counts if it has at least one workout; the
+  current streak counts back from this week, or from last week while this week has none.
+- R-PG-14: Sets per tag and recent PRs are planned for the next PR.
 
 ## 10. Data and platform
 
