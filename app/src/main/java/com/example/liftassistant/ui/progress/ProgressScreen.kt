@@ -2,6 +2,7 @@
 
 package com.example.liftassistant.ui.progress
 
+import androidx.compose.ui.unit.Dp
 import com.example.liftassistant.domain.progress.RangeSelection
 import com.example.liftassistant.domain.progress.RangePreset
 import com.example.liftassistant.domain.progress.ProgressRanges
@@ -690,17 +691,25 @@ private fun FrequencyChartCard(
         subtitle = stringResource(subtitle, averageText),
         modifier = modifier
     ) {
-        FrequencyColumnChart(
-            buckets = buckets,
-            granularity = granularity,
-            currentIndex = remember(buckets, granularity, today) {
-                ProgressRanges.currentBucketIndex(buckets, granularity, today)
-            },
-            average = average,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            // Size bars to the width, so the chart never has to shrink to fit (which made
+            // a month of daily bars hairline-thin). The y-axis labels take about 32 dp.
+            val pitch = (maxWidth - 32.dp) / buckets.size.coerceAtLeast(1)
+            val thickness = (pitch * 0.6f).coerceIn(2.dp, 14.dp)
+            FrequencyColumnChart(
+                buckets = buckets,
+                granularity = granularity,
+                currentIndex = remember(buckets, granularity, today) {
+                    ProgressRanges.currentBucketIndex(buckets, granularity, today)
+                },
+                average = average,
+                thickness = thickness,
+                spacing = (pitch - thickness).coerceAtLeast(1.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+            )
+        }
     }
 }
 
@@ -710,6 +719,8 @@ private fun FrequencyColumnChart(
     granularity: Granularity,
     currentIndex: Int,
     average: Double,
+    thickness: Dp,
+    spacing: Dp,
     modifier: Modifier = Modifier
 ) {
     val barColor = MaterialTheme.colorScheme.primary
@@ -725,12 +736,6 @@ private fun FrequencyColumnChart(
         CartesianChartModel(
             ColumnCartesianLayerModel.build { series(x = buckets.indices.toList(), y = buckets.map { it.count }) }
         )
-    }
-    // Thinner bars when there are many, so they don't run into each other.
-    val thickness = when {
-        buckets.size > 24 -> 5.dp
-        buckets.size > 14 -> 9.dp
-        else -> 14.dp
     }
     val barShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
     val doneBar = remember(barColor, thickness) { LineComponent(Fill(barColor), thickness = thickness, shape = barShape) }
@@ -779,6 +784,7 @@ private fun FrequencyColumnChart(
     val chart = rememberCartesianChart(
         rememberColumnCartesianLayer(
             columnProvider = columnProvider,
+            groupSpacing = spacing,
             rangeProvider = remember(yMax) { CartesianLayerRangeProvider.fixed(minY = 0.0, maxY = yMax) }
         ),
         startAxis = VerticalAxis.rememberStart(
@@ -937,8 +943,9 @@ private fun WorkoutCalendar(workoutDays: Set<Long>, range: DayRange, today: Long
                         val weekStart = Dashboard.weekStartDay(firstWeek + column)
                         // A month name over the week holding its first day, if there's room since the last one.
                         val firstOfMonth = (0..6).map { weekStart + it }.firstOrNull { day ->
-                            Dashboard.monthOf(day) != Dashboard.monthOf(day - 1)
-                        } ?: weekStart.takeIf { column == 0 }
+                            Dashboard.monthOf(day) != Dashboard.monthOf(day - 1) &&
+                                day in range.startDay..minOf(range.endDay, today)
+                        } ?: range.startDay.takeIf { column == 0 }
                         if (firstOfMonth != null && column - lastLabelColumn >= 3) {
                             val name = monthFormat.format(Date(ExerciseChart.dayToUtcMillis(firstOfMonth)))
                             drawText(textMeasurer.measure(name, labelStyle), topLeft = Offset(column * pitchPx, 0f))
