@@ -61,6 +61,7 @@ import com.example.liftassistant.domain.workout.Direction
 import com.example.liftassistant.domain.workout.ExerciseCardRules
 import com.example.liftassistant.domain.workout.Recommendation
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
+import com.example.liftassistant.ui.theme.extendedColors
 
 @Composable
 internal fun WorkoutExerciseCard(
@@ -173,7 +174,7 @@ private fun RecommendationLabel(recommendation: Recommendation, modifier: Modifi
         Direction.INCREASE -> Triple(
             "▲",
             if (isAssisted) R.string.recommend_less_assistance else R.string.recommend_increase,
-            IncreaseGreen
+            MaterialTheme.extendedColors.success
         )
         Direction.STAY -> Triple("●", R.string.recommend_stay, MaterialTheme.colorScheme.onSurfaceVariant)
         Direction.DECREASE -> Triple(
@@ -193,8 +194,6 @@ private fun RecommendationLabel(recommendation: Recommendation, modifier: Modifi
         modifier = modifier
     )
 }
-
-private val IncreaseGreen = Color(0xFF2E7D32)
 
 private val SetColumnWidth = 28.dp
 private val LastTimeColumnWidth = 68.dp

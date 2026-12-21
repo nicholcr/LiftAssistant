@@ -123,7 +123,7 @@ fun WorkoutRoutineListScreen(
 }
 
 @Composable
-private fun WorkoutRoutineListBody(
+internal fun WorkoutRoutineListBody(
     routineList: List<WorkoutRoutine>,
     searchTerms: List<RoutineSearchTerm>,
     searchQuery: String,
