@@ -175,6 +175,33 @@ class DaoTest {
     }
 
     @Test
+    fun progressSetsAreCompletedSetsOfFinishedWorkoutsNewestFirst() = runTest {
+        val bench = exercise("Bench")
+        val row = exercise("Row")
+        val older = workout(date = 1_000)
+        val newer = workout(date = 2_000)
+        val inProgress = workout(date = 3_000, endTime = null)
+        val olderWe = workoutExercise(older, bench, order = 0)
+        set(olderWe, order = 1, reps = 10, weight = 135f)
+        set(olderWe, order = 0, reps = 12, weight = 125f)
+        set(olderWe, order = 2, reps = 5, weight = 145f, completed = false)
+        set(olderWe, order = 3, reps = 0, weight = 155f)
+        val newerWe = workoutExercise(newer, bench, order = 1)
+        set(newerWe, order = 0, reps = 8, weight = 140f)
+        set(workoutExercise(newer, row, order = 0), order = 0, reps = 8, weight = 999f)
+        set(workoutExercise(inProgress, bench, order = 0), order = 0, reps = 8, weight = 150f)
+
+        val sets = db.progressDao().getExerciseSets(bench).first()
+        // Unticked, zero-rep, other-exercise and in-progress sets are all left out.
+        assertEquals(
+            listOf(Triple(newer, 140f, 8), Triple(older, 125f, 12), Triple(older, 135f, 10)),
+            sets.map { Triple(it.workoutId, it.weight, it.reps) }
+        )
+        assertEquals("Workout", sets.first().workoutName)
+        assertEquals(Date(2_000), sets.first().date)
+    }
+
+    @Test
     fun lastTimeIsThePreviousFinishedWorkoutWithCompletedSets() = runTest {
         val bench = exercise("Bench")
         val older = workout(date = 1_000)

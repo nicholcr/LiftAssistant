@@ -14,7 +14,8 @@ workouts. A user keeps a library of exercises, builds reusable routines, perform
 workouts (from a routine or freeform), and reviews past workouts.
 
 Out of scope today: accounts, sync or cloud backup, sharing, cardio tracking beyond
-naming, charts and analytics, wearables. **[Guess]** that these stay out of scope for now.
+naming, wearables. Progress tracking and charts were added to scope on 2026-12-21
+(section 9). **[Guess]** that these stay out of scope for now.
 
 ## 2. Navigation
 
@@ -253,9 +254,8 @@ Set   Last time    Weight    Reps    Mark complete
 - R-HI-4 (decided): Finished workouts are editable: sets, exercises and set values.
   Today they are read-only. Editing must update PR and latest weight (section 8).
   Name, date, start and end time are editable too.
-- R-HI-5 (decided): A per-exercise history and progress screen is the second priority
-  after the refactor, after the timer. On it, show the best reps at each weight
-  ("155 × 12").
+- R-HI-5 (decided): A per-exercise history and progress screen, with the best reps at
+  each weight ("155 × 12"). Specified in section 9.1.
 
 ## 8. Weights, PR and latest weight
 
@@ -292,14 +292,43 @@ Decided (2026-12-19):
     their target as the minimum. Open: a third state for hitting the top of the range
     (time to go heavier), since decided as Increase.
 
-## 9. Data and platform
+## 9. Progress (agreed 2026-12-21)
+
+Plan: [Workout progress tracking plan](https://claude.ai/artifact/CvzhNVK4GayuiGrkoKcshb).
+Everything here counts only completed sets with at least one rep in finished workouts,
+the same sets PR and latest weight use (R-WT-3). No schema change is needed.
+
+### 9.1 Exercise progress screen
+
+- R-PG-1: Tapping an exercise in the Exercises list opens its progress screen. Edit
+  moves to a pencil icon there (and stays in the list's row menu). During a workout,
+  the exercise card's menu offers "View history".
+- R-PG-2: The screen shows the exercise's tags and four tiles: PR, latest weight, last
+  done ("2 days ago") and times done (number of finished workouts with a counted set).
+- R-PG-3: "Best reps at each weight": every weight used, heaviest first, with the most
+  reps done at it and the first date that was done. A row is faded when a heavier weight
+  has been done for at least as many reps. Eight rows show at first, with "Show all".
+- R-PG-4: "History": every finished workout with the exercise, newest first, with date,
+  workout name, every counted set ("135 × 10, 155 × 8") and the best set (top weight and
+  the most reps at it). Tapping one opens that workout's summary.
+- R-PG-5: Bodyweight exercises show "BW", "BW+25" or "BW−40" in place of a weight.
+- R-PG-6: A chart of progress over time (top weight by default, with range chips and a
+  metric switch) is planned for the next PR.
+
+### 9.2 Progress tab
+
+- R-PG-10: A fourth bottom tab, Progress (decided 2026-12-21): week and month totals,
+  workouts per week, a consistency calendar with streaks, sets per tag and recent PRs.
+  Details are in the plan and will be written here when it is built.
+
+## 10. Data and platform
 
 - Android, Kotlin, Jetpack Compose, Room (schema version 3, exported). Local only.
 - Data must survive app updates. Every schema change needs a migration.
 - **[Guess]** Android auto-backup is the only backup; an export/import feature is not
   required yet.
 
-## 10. Open questions
+## 11. Open questions
 
 None. Everything raised on 2026-12-19 is decided and folded in above. Items still
 marked **[Guess]** are small details to confirm during implementation.

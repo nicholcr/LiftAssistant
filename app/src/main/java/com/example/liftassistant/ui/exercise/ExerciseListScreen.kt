@@ -89,6 +89,7 @@ object ExerciseListDestination : NavigationDestination {
 fun ExerciseListScreen(
     navigateToAddExercise: () -> Unit,
     navigateToEditExercise: (Int) -> Unit,
+    navigateToExerciseProgress: (Int) -> Unit,
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ExerciseListViewModel = viewModel(factory = AppViewModelProvider.Factory)
@@ -132,7 +133,8 @@ fun ExerciseListScreen(
             onCategoryFilterClick = { categoryId ->
                 selectedCategoryId = if (selectedCategoryId == categoryId) null else categoryId
             },
-            onExerciseClick = navigateToEditExercise,
+            onExerciseClick = navigateToExerciseProgress,
+            onEditExerciseClick = navigateToEditExercise,
             onDeleteClick = { viewModel.requestDelete(it.exercise) },
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding
@@ -160,7 +162,8 @@ internal fun ExerciseListBody(
     onExerciseClick: (Int) -> Unit,
     onDeleteClick: (ExerciseWithCategories) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp)
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    onEditExerciseClick: (Int) -> Unit = onExerciseClick
 ) {
     val filteredExercises = remember(exerciseList, selectedCategoryId, searchQuery) {
         ListSearch.filterExercises(exerciseList, searchQuery, selectedCategoryId)
@@ -229,7 +232,7 @@ internal fun ExerciseListBody(
                         exerciseWithCategories = exerciseWithCategories,
                         stats = stats[exerciseWithCategories.exercise.id],
                         onClick = { onExerciseClick(exerciseWithCategories.exercise.id) },
-                        onEditClick = { onExerciseClick(exerciseWithCategories.exercise.id) },
+                        onEditClick = { onEditExerciseClick(exerciseWithCategories.exercise.id) },
                         onDeleteClick = { onDeleteClick(exerciseWithCategories) },
                         shape = segmentShape(index, filteredExercises.size)
                     )
@@ -241,7 +244,7 @@ internal fun ExerciseListBody(
 
 /**
  * Name and tags, with the PR on the right so it reads at a glance (no expanding). Tap to open
- * the exercise; Edit and Delete are in the menu.
+ * the exercise's progress page; Edit and Delete are in the menu.
  */
 @Composable
 private fun ExerciseRow(
@@ -329,21 +332,6 @@ private fun RowOverflowMenu(onEditClick: () -> Unit, onDeleteClick: () -> Unit) 
                 onClick = { expanded = false; onDeleteClick() }
             )
         }
-    }
-}
-
-/** A weight for display: "185 lb", or "BW", "BW + 25 lb", "BW − 40 lb" on bodyweight exercises. */
-@Composable
-private fun formatWeight(weight: Float, isBodyweight: Boolean): String =
-    if (isBodyweight) formatBodyweightString(weight)
-    else stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(weight))
-
-@Composable
-private fun formatBodyweightString(weight: Float): String {
-    return when {
-        weight > 0f -> stringResource(R.string.bodyweight_added, ExerciseCardRules.formatWeight(weight))
-        weight < 0f -> stringResource(R.string.bodyweight_assisted, ExerciseCardRules.formatWeight(-weight))
-        else -> stringResource(R.string.bodyweight_only)
     }
 }
 

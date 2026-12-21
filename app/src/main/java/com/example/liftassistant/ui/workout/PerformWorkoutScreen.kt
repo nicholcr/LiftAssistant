@@ -87,6 +87,7 @@ fun PerformWorkoutScreen(
     navigateBack: () -> Unit,
     navigateToWorkoutSummary: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    navigateToExerciseHistory: (Int) -> Unit = {},
     viewModel: PerformWorkoutViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -177,6 +178,7 @@ fun PerformWorkoutScreen(
                     else viewModel.removeExercise(item.workoutExercise.id)
                 },
                 onSkipSlot = viewModel::skipSlot,
+                onViewHistory = { item -> navigateToExerciseHistory(item.exercise.id) },
                 onDeleteSet = viewModel::deleteSet,
                 onReorder = viewModel::reorderExercises,
                 onResolveSlot = viewModel::resolveSlot,
@@ -276,7 +278,8 @@ internal fun PerformWorkoutContent(
     onReorder: (Int, Int) -> Unit,
     onResolveSlot: (UnresolvedSlotItem, ExerciseWithCategories) -> Unit,
     contentPadding: PaddingValues,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onViewHistory: (WorkoutExerciseItem) -> Unit = {}
 ) {
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(
@@ -311,6 +314,7 @@ internal fun PerformWorkoutContent(
                         onDeleteSet = onDeleteSet,
                         onReplace = { onReplace(exerciseItem) },
                         onRemove = { onRemove(exerciseItem) },
+                        onViewHistory = { onViewHistory(exerciseItem) },
                         dragHandle = {
                             Icon(
                                 imageVector = Icons.Default.DragHandle,

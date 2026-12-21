@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.IconButtonDefaults
@@ -103,7 +104,8 @@ internal fun WorkoutExerciseCard(
     dragHandle: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onReplace: () -> Unit = {},
-    onRemove: () -> Unit = {}
+    onRemove: () -> Unit = {},
+    onViewHistory: () -> Unit = {}
 ) {
     val containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     Card(
@@ -116,7 +118,8 @@ internal fun WorkoutExerciseCard(
                 exerciseItem = exerciseItem,
                 dragHandle = dragHandle,
                 onReplace = onReplace,
-                onRemove = onRemove
+                onRemove = onRemove,
+                onViewHistory = onViewHistory
             )
             ExerciseCardSetRows(
                 exerciseItem = exerciseItem,
@@ -140,6 +143,7 @@ private fun ExerciseCardHeader(
     dragHandle: @Composable () -> Unit,
     onReplace: () -> Unit,
     onRemove: () -> Unit,
+    onViewHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -165,6 +169,11 @@ private fun ExerciseCardHeader(
                     )
                 }
                 DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.view_history)) },
+                        leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
+                        onClick = { showMenu = false; onViewHistory() }
+                    )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.replace_exercise)) },
                         leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null) },

@@ -12,6 +12,8 @@ import com.example.liftassistant.data.repos.OfflineWorkoutExerciseRepository
 import com.example.liftassistant.data.repos.OfflineWorkoutRepository
 import com.example.liftassistant.data.repos.OfflineWorkoutRoutineRepository
 import com.example.liftassistant.data.repos.OfflineWorkoutSetRepository
+import com.example.liftassistant.data.repos.OfflineProgressRepository
+import com.example.liftassistant.data.repos.ProgressRepository
 import com.example.liftassistant.data.repos.RoutineSlotRepository
 import com.example.liftassistant.data.repos.WorkoutExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
@@ -43,6 +45,7 @@ interface AppContainer {
     val routineSlotRepository: RoutineSlotRepository
     val workoutExerciseRepository: WorkoutExerciseRepository
     val workoutSetRepository: WorkoutSetRepository
+    val progressRepository: ProgressRepository
 
     val startWorkout: StartWorkout
     val resolveFlexibleSlot: ResolveFlexibleSlot
@@ -87,6 +90,9 @@ class AppDataContainer(private val context: Context) : AppContainer {
     }
     override val workoutSetRepository: WorkoutSetRepository by lazy {
         OfflineWorkoutSetRepository(LiftAssistantDatabase.getDatabase(context).workoutSetDao())
+    }
+    override val progressRepository: ProgressRepository by lazy {
+        OfflineProgressRepository(LiftAssistantDatabase.getDatabase(context).progressDao())
     }
 
     override val startWorkout by lazy {

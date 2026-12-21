@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.liftassistant.data.daos.CategoryDao
 import com.example.liftassistant.data.daos.ExerciseDao
+import com.example.liftassistant.data.daos.ProgressDao
 import com.example.liftassistant.data.daos.RoutineSlotDao
 import com.example.liftassistant.data.daos.WorkoutDao
 import com.example.liftassistant.data.daos.WorkoutExerciseDao
@@ -40,6 +41,7 @@ abstract class LiftAssistantDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
     abstract fun workoutExerciseDao(): WorkoutExerciseDao
     abstract fun workoutSetDao(): WorkoutSetDao
+    abstract fun progressDao(): ProgressDao
 
     companion object {
         @Volatile

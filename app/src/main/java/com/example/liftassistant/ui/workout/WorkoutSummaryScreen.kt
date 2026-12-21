@@ -73,6 +73,13 @@ object WorkoutSummaryDestination : NavigationDestination {
     override val titleRes = R.string.workout_summary_title
     const val workoutIdArg = "workoutId"
     val routeWithArgs = "$route/{$workoutIdArg}"
+
+    /**
+     * The same screen opened from an exercise's history, registered under the Exercises tab so
+     * that tab stays selected and Back returns to the exercise.
+     */
+    const val exerciseTabRoute = "exercise_workout_summary"
+    val exerciseTabRouteWithArgs = "$exerciseTabRoute/{$workoutIdArg}"
 }
 
 @Composable
