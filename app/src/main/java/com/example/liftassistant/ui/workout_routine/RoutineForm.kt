@@ -3,6 +3,13 @@
 package com.example.liftassistant.ui.workout_routine
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import com.example.liftassistant.ui.search.ListSearch
+import com.example.liftassistant.ui.search.SearchField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -20,7 +27,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -32,9 +38,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -75,6 +78,15 @@ fun RoutineForm(
         onMove = { from, to -> onSlotReorder(from.index - 1, to.index - 1) }
     )
 
+    // Bring a newly added exercise into view; the first item is the name field.
+    var previousSlotCount by remember { mutableIntStateOf(formState.slots.size) }
+    LaunchedEffect(formState.slots.size) {
+        if (formState.slots.size > previousSlotCount && previousSlotCount > 0) {
+            lazyListState.animateScrollToItem(formState.slots.size)
+        }
+        previousSlotCount = formState.slots.size
+    }
+
     LazyColumn(
         state = lazyListState,
         contentPadding = contentPadding,
@@ -101,6 +113,14 @@ fun RoutineForm(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (formState.slots.isEmpty()) {
+                    Spacer(modifier = Modifier.height(dimensionResource(R.dimen.padding_small)))
+                    Text(
+                        text = stringResource(R.string.empty_routine_form),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
 
@@ -114,7 +134,6 @@ fun RoutineForm(
             ) { isDragging ->
                 RoutineSlotCard(
                     slot = slot,
-                    index = index,
                     availableExercises = availableExercises,
                     availableTags = availableTags,
                     isDragging = isDragging,
@@ -138,6 +157,8 @@ fun RoutineForm(
             ) {
                 Text(stringResource(R.string.save))
             }
+            // Room to scroll the Save button clear of the Add exercise button.
+            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 }
@@ -145,7 +166,6 @@ fun RoutineForm(
 @Composable
 fun RoutineSlotCard(
     slot: RoutineSlotFormState,
-    index: Int,
     availableExercises: List<ExerciseWithCategories>,
     availableTags: List<Category>,
     isDragging: Boolean,
@@ -168,121 +188,91 @@ fun RoutineSlotCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = stringResource(R.string.slot_number, index + 1),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    dragHandle()
-                    IconButton(onClick = onSlotRemove) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = stringResource(R.string.remove_slot)
-                        )
-                    }
-                }
-            }
-
-            OutlinedTextField(
-                value = slot.setScheme,
-                onValueChange = { onSlotUpdate(slot.copy(setScheme = it)) },
-                label = { Text(stringResource(R.string.set_scheme)) },
-                placeholder = { Text(stringResource(R.string.set_scheme_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                isError = slot.setScheme.isBlank() && slot.setScheme != ""
-            )
-
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    onClick = {
-                        onSlotUpdate(
-                            slot.copy(
-                                slotType = SlotType.Fixed
-                            )
-                        )
-                    },
-                    selected = slot.slotType == SlotType.Fixed
-                ) {
-                    Text(stringResource(R.string.slot_type_fixed))
-                }
-                SegmentedButton(
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    onClick = {
-                        onSlotUpdate(
-                            slot.copy(
-                                slotType = SlotType.Flexible,
-                                fixedExercise = null
-                            )
-                        )
-                    },
-                    selected = slot.slotType == SlotType.Flexible
-                ) {
-                    Text(stringResource(R.string.slot_type_flexible))
-                }
-            }
-
-            when (slot.slotType) {
-                SlotType.Fixed -> {
-                    OutlinedTextField(
-                        value = slot.fixedExercise?.name ?: "",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(stringResource(R.string.exercise)) },
-                        placeholder = { Text(stringResource(R.string.select_exercise)) },
-                        trailingIcon = {
-                            IconButton(onClick = { showExercisePicker = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(R.string.select_exercise)
-                                )
+                when (slot.slotType) {
+                    SlotType.Fixed -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(onClickLabel = stringResource(R.string.change_exercise)) {
+                                showExercisePicker = true
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        isError = slot.fixedExercise == null && slot.setScheme.isNotBlank()
+                    ) {
+                        Text(
+                            text = slot.fixedExercise?.name ?: stringResource(R.string.select_exercise),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (slot.fixedExercise == null) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.change_exercise),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(start = dimensionResource(R.dimen.padding_small))
+                                .size(18.dp)
+                        )
+                    }
+                    SlotType.Flexible -> Text(
+                        text = stringResource(R.string.flexible_slot),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
                     )
                 }
-                SlotType.Flexible -> {
-                    OutlinedTextField(
-                        value = slot.name,
-                        onValueChange = { onSlotUpdate(slot.copy(name = it)) },
-                        label = { Text(stringResource(R.string.slot_name)) },
-                        placeholder = { Text(stringResource(R.string.slot_name_placeholder)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        isError = slot.name.isBlank() && slot.name != ""
+                dragHandle()
+                IconButton(onClick = onSlotRemove) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.remove_slot)
                     )
-                    Text(
-                        text = stringResource(R.string.slot_tags_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (slot.tags.isEmpty() && slot.setScheme.isNotBlank())
-                            MaterialTheme.colorScheme.error
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
-                    ) {
-                        availableTags.forEach { tag ->
-                            val isSelected = slot.tags.any { it.id == tag.id }
-                            FilterChip(
-                                selected = isSelected,
-                                onClick = {
-                                    val tags = if (isSelected) slot.tags.filter { it.id != tag.id }
-                                    else slot.tags + tag
-                                    onSlotUpdate(slot.copy(tags = tags))
-                                },
-                                label = { Text(tag.name) }
-                            )
-                        }
+                }
+            }
+
+            if (slot.slotType == SlotType.Flexible) {
+                OutlinedTextField(
+                    value = slot.name,
+                    onValueChange = { onSlotUpdate(slot.copy(name = it)) },
+                    label = { Text(stringResource(R.string.slot_name)) },
+                    placeholder = { Text(stringResource(R.string.slot_name_placeholder)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    isError = slot.name.isBlank() && slot.name != ""
+                )
+                Text(
+                    text = stringResource(R.string.slot_tags_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (slot.tags.isEmpty()) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+                ) {
+                    availableTags.forEach { tag ->
+                        val isSelected = slot.tags.any { it.id == tag.id }
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                val tags = if (isSelected) slot.tags.filter { it.id != tag.id }
+                                else slot.tags + tag
+                                onSlotUpdate(slot.copy(tags = tags))
+                            },
+                            label = { Text(tag.name) }
+                        )
                     }
                 }
             }
+
+            Text(
+                text = stringResource(R.string.sets_and_reps),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SetSchemeEditor(
+                scheme = slot.setScheme,
+                onSchemeChange = { onSlotUpdate(slot.copy(setScheme = it)) }
+            )
 
             OutlinedTextField(
                 value = slot.note,
@@ -297,12 +287,13 @@ fun RoutineSlotCard(
     }
 
     if (showExercisePicker) {
-        SlotExercisePickerDialog(
+        RoutineExercisePickerDialog(
             availableExercises = availableExercises,
-            onExerciseSelected = { exerciseWithCategories ->
-                onSlotUpdate(slot.copy(fixedExercise = exerciseWithCategories.exercise))
+            onExerciseSelected = { exercise ->
+                onSlotUpdate(slot.copy(fixedExercise = exercise))
                 showExercisePicker = false
             },
+            onFlexibleSelected = null,
             onDismiss = { showExercisePicker = false }
         )
     }
@@ -318,71 +309,63 @@ fun DragHandle(modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Searchable exercise list for a routine. With [onFlexibleSelected], the first row offers a
+ * flexible slot instead of a specific exercise.
+ */
 @Composable
-private fun SlotExercisePickerDialog(
+fun RoutineExercisePickerDialog(
     availableExercises: List<ExerciseWithCategories>,
-    onExerciseSelected: (ExerciseWithCategories) -> Unit,
+    onExerciseSelected: (Exercise) -> Unit,
+    onFlexibleSelected: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     val filteredExercises = remember(availableExercises, searchQuery) {
-        if (searchQuery.isBlank()) availableExercises
-        else availableExercises.filter {
-            it.exercise.name.contains(searchQuery, ignoreCase = true)
-        }
+        ListSearch.filterExercises(availableExercises, searchQuery, categoryId = null)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.select_exercise)) },
+        title = {
+            Text(stringResource(if (onFlexibleSelected != null) R.string.add_exercise else R.string.change_exercise))
+        },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(
                     dimensionResource(R.dimen.padding_small)
                 )
             ) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text(stringResource(R.string.search_exercises)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true
+                SearchField(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = stringResource(R.string.search_exercises),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 LazyColumn(
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
+                    if (onFlexibleSelected != null) {
+                        item(key = "flexible") {
+                            PickerRow(
+                                title = stringResource(R.string.add_flexible_slot),
+                                subtitle = stringResource(R.string.add_flexible_slot_description),
+                                onClick = onFlexibleSelected
+                            )
+                            HorizontalDivider()
+                        }
+                    }
                     items(
                         items = filteredExercises,
                         key = { it.exercise.id }
                     ) { exerciseWithCategories ->
-                        TextButton(
-                            onClick = { onExerciseSelected(exerciseWithCategories) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.Start
-                            ) {
-                                Text(
-                                    text = exerciseWithCategories.exercise.name,
-                                    style = MaterialTheme.typography.bodyLarge
-                                )
-                                if (exerciseWithCategories.categories.isNotEmpty()) {
-                                    Text(
-                                        text = exerciseWithCategories.categories
-                                            .joinToString(", ") { it.name },
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
+                        PickerRow(
+                            title = exerciseWithCategories.exercise.name,
+                            subtitle = exerciseWithCategories.categories
+                                .joinToString(", ") { it.name }
+                                .ifEmpty { null },
+                            onClick = { onExerciseSelected(exerciseWithCategories.exercise) }
+                        )
                         HorizontalDivider()
                     }
                 }
@@ -395,6 +378,31 @@ private fun SlotExercisePickerDialog(
             }
         }
     )
+}
+
+@Composable
+private fun PickerRow(title: String, subtitle: String?, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }
 
 @Preview(showBackground = true)

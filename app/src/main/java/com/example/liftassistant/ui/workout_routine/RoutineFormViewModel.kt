@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.repos.CategoryRepository
@@ -106,8 +107,12 @@ class RoutineFormViewModel(
         formState = RoutineFormReducer.updateName(formState, name)
     }
 
-    fun addSlot() {
-        formState = RoutineFormReducer.addSlot(formState)
+    fun addExercise(exercise: Exercise) {
+        formState = RoutineFormReducer.addExercise(formState, exercise)
+    }
+
+    fun addFlexibleSlot() {
+        formState = RoutineFormReducer.addFlexibleSlot(formState)
     }
 
     fun removeSlot(index: Int) {

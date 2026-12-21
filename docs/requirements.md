@@ -69,7 +69,10 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   - **Flexible**: a category label. During a workout the user picks the exercise, from
     exercises in the category whose name matches the label. If none match, all
     exercises are offered.
-- R-RT-3: Slots can be added, removed and reordered by drag.
+- R-RT-3: Slots can be added, removed and reordered by drag. (Updated 2026-12-21) An
+  "Add exercise" button opens a searchable exercise picker. Picking an exercise adds a fixed
+  slot with a default scheme of 3x8-12; the picker's first row adds a flexible slot instead.
+  A fixed slot's card shows the exercise name at the top; tapping it changes the exercise.
 - R-RT-4: Users can view, edit and delete routines. Delete asks for confirmation.
 - R-RT-5: Today the flexible slot label is free text (placeholder: "e.g. Push accessory")
   and only filters when it exactly matches a category name. Proposed replacement in
@@ -115,11 +118,15 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
 - R-SS-3: When the slot's exercise is set in a workout, one empty set is created per set
   in the scheme. AMRAP sets show a `+` after the set number.
 - R-SS-4: The scheme text is shown under the exercise name during the workout.
+- R-SS-5 (added 2026-12-21): The routine form edits the scheme with stepper rows, not text.
+  Each row is one group: sets × reps with −/+ buttons, a "Rep range" toggle that adds an
+  "Up to" stepper, and an "AMRAP" toggle. "Add more sets" adds a row (for example a back-off
+  or AMRAP set). The scheme is still stored as text in the format above.
 - Current gaps:
   - The target reps are parsed but discarded. They are needed for the recommendation
     (section 6.1), but are not shown as hints in set rows (R-WO-12).
-  - Invalid text is accepted. A group with no `x` is silently ignored, and a bad set
-    count becomes 1. **[Guess]** the form should validate the scheme and show an error.
+  - Schemes entered before R-SS-5 may hold unreadable parts. Those are skipped, and the
+    routine form rewrites the scheme in the canonical format when it is next saved.
   - No target weight, percentage, RPE or rest per slot. **[Guess]** not needed yet.
 
 ## 6. Workouts

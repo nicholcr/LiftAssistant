@@ -6,13 +6,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -81,6 +84,7 @@ private fun RoutineFormScreen(
     val coroutineScope = rememberCoroutineScope()
     val availableExercises by viewModel.availableExercises.collectAsState()
     val availableTags by viewModel.availableTags.collectAsState()
+    var showAddPicker by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -93,12 +97,11 @@ private fun RoutineFormScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = viewModel::addSlot) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.add_slot)
-                )
-            }
+            ExtendedFloatingActionButton(
+                onClick = { showAddPicker = true },
+                icon = { Icon(imageVector = Icons.Default.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.add_exercise)) }
+            )
         }
     ) { innerPadding ->
         RoutineForm(
@@ -117,6 +120,21 @@ private fun RoutineFormScreen(
             },
             contentPadding = innerPadding,
             modifier = Modifier.fillMaxSize()
+        )
+    }
+
+    if (showAddPicker) {
+        RoutineExercisePickerDialog(
+            availableExercises = availableExercises,
+            onExerciseSelected = { exercise ->
+                viewModel.addExercise(exercise)
+                showAddPicker = false
+            },
+            onFlexibleSelected = {
+                viewModel.addFlexibleSlot()
+                showAddPicker = false
+            },
+            onDismiss = { showAddPicker = false }
         )
     }
 }

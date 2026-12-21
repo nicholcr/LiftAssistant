@@ -103,4 +103,29 @@ class RoutineFormReducerTest {
         assertEquals("Upper push", flexible.slot.name)
         assertEquals(listOf(push), flexible.categories)
     }
+
+    @Test
+    fun addingAnExerciseCreatesAReadyFixedSlotAtTheEnd() {
+        val state = RoutineFormReducer.addExercise(formWith(validFixed("1x1")), bench)
+        val added = state.slots.last()
+        assertEquals(1, added.order)
+        assertEquals(SlotType.Fixed, added.slotType)
+        assertEquals(bench, added.fixedExercise)
+        assertEquals("3x8-12", added.setScheme)
+        assertTrue(state.isValid)
+    }
+
+    @Test
+    fun addingAFlexibleSlotNeedsANameAndTagsBeforeItIsValid() {
+        val state = RoutineFormReducer.addFlexibleSlot(formWith())
+        val added = state.slots.single()
+        assertEquals(SlotType.Flexible, added.slotType)
+        assertEquals("3x8-12", added.setScheme)
+        assertFalse(state.isValid)
+    }
+
+    @Test
+    fun anUnreadableSchemeIsInvalid() {
+        assertFalse(RoutineFormReducer.isSlotValid(validFixed(scheme = "heavy")))
+    }
 }
