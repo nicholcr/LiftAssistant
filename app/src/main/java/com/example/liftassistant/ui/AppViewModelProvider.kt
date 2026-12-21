@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.liftassistant.LiftAssistantApplication
 import com.example.liftassistant.ui.exercise.ExerciseFormViewModel
+import com.example.liftassistant.ui.exercise.ExerciseProgressViewModel
 import com.example.liftassistant.ui.exercise.ExerciseListViewModel
 import com.example.liftassistant.ui.home.HomeViewModel
 import com.example.liftassistant.ui.settings.SettingsViewModel
@@ -49,6 +50,14 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.overrideStats,
                 liftAssistantApplication().container.renameCategory,
                 liftAssistantApplication().container.deleteCategory,
+                this.createSavedStateHandle()
+            )
+        }
+
+        initializer {
+            ExerciseProgressViewModel(
+                liftAssistantApplication().container.exerciseRepository,
+                liftAssistantApplication().container.progressRepository,
                 this.createSavedStateHandle()
             )
         }

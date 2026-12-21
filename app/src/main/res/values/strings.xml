@@ -241,4 +241,20 @@
     <string name="settings_colors_wallpaper">Wallpaper colors</string>
     <string name="settings_colors_wallpaper_description">Match the colors of your phone\'s wallpaper.</string>
     <string name="settings_colors_wallpaper_unavailable">Needs Android 12 or later.</string>
+    <!-- Exercise progress (R-HI-5) -->
+    <string name="exercise_progress_title">Exercise</string>
+    <string name="progress_pr">PR</string>
+    <string name="progress_latest">Latest</string>
+    <string name="progress_last_done">Last done</string>
+    <string name="progress_times_done">Times done</string>
+    <string name="best_reps_title">Best reps at each weight</string>
+    <string name="best_reps_beaten_hint">Faded rows were beaten by a heavier weight for as many reps.</string>
+    <string name="reps_times">× %d</string>
+    <string name="show_all_count">Show all %d</string>
+    <string name="show_fewer">Show fewer</string>
+    <string name="exercise_sessions_title">History</string>
+    <string name="session_best_set">Best %1$s × %2$d</string>
+    <string name="no_exercise_history_title">No history yet</string>
+    <string name="no_exercise_history">Complete sets of this exercise in a workout and they\'ll show up here.</string>
+    <string name="view_history">View history</string>
 </resources>

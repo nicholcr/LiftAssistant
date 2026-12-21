@@ -28,6 +28,9 @@ import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.exercise.ExerciseListBody
+import com.example.liftassistant.ui.exercise.ExerciseProgressContent
+import com.example.liftassistant.ui.exercise.ExerciseProgressUiState
+import com.example.liftassistant.ui.exercise.sampleExerciseProgressUiState
 import com.example.liftassistant.ui.home.HomeBody
 import com.example.liftassistant.data.RoutineSlot
 import com.example.liftassistant.ui.workout_routine.RoutineSlotItem
@@ -493,6 +496,51 @@ fun WorkoutSummaryScreenScreenshot() {
             topBar = { LiftAssistantTopAppBar(title = workout.name, canNavigateBack = true) }
         ) { padding ->
             WorkoutSummaryContent(uiState = state, contentPadding = padding, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+// ---- Exercise progress ----
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ExerciseProgressScreenScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = "Bench Press", canNavigateBack = true) },
+            bottomBar = { BottomBar(selected = 1) }
+        ) { padding ->
+            ExerciseProgressContent(
+                uiState = sampleExerciseProgressUiState(now.time),
+                onSessionClick = {},
+                contentPadding = padding,
+                now = now.time,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ExerciseProgressEmptyScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = "Incline Dumbbell Press", canNavigateBack = true) },
+            bottomBar = { BottomBar(selected = 1) }
+        ) { padding ->
+            ExerciseProgressContent(
+                uiState = ExerciseProgressUiState(
+                    exercise = ExerciseWithCategories(Exercise(id = 2, name = "Incline Dumbbell Press"), emptyList()),
+                    isLoading = false
+                ),
+                onSessionClick = {},
+                contentPadding = padding,
+                now = now.time,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

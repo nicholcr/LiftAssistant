@@ -64,6 +64,8 @@ import com.example.liftassistant.ui.exercise.EditExerciseDestination
 import com.example.liftassistant.ui.exercise.EditExerciseScreen
 import com.example.liftassistant.ui.exercise.ExerciseListDestination
 import com.example.liftassistant.ui.exercise.ExerciseListScreen
+import com.example.liftassistant.ui.exercise.ExerciseProgressDestination
+import com.example.liftassistant.ui.exercise.ExerciseProgressScreen
 import com.example.liftassistant.ui.home.HomeDestination
 import com.example.liftassistant.ui.home.HomeScreen
 import com.example.liftassistant.ui.home.HomeViewModel
@@ -98,6 +100,10 @@ fun LiftAssistantNavHost(
     val startRoutine: ((Int) -> Unit)? = if (homeUiState.inProgressWorkout == null) {
         { routineId -> navController.navigate("${PerformWorkoutDestination.route}?routineId=$routineId") }
     } else null
+
+    val navigateToExerciseHistory: (Int) -> Unit = { exerciseId ->
+        navController.navigate("${ExerciseProgressDestination.route}/$exerciseId")
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -193,7 +199,40 @@ fun LiftAssistantNavHost(
                                 "${EditExerciseDestination.route}/$exerciseId"
                             )
                         },
+                        navigateToExerciseProgress = { exerciseId ->
+                            navController.navigate("${ExerciseProgressDestination.route}/$exerciseId")
+                        },
                         onNavigateUp = { navController.navigateUp() }
+                    )
+                }
+                composable(
+                    route = ExerciseProgressDestination.routeWithArgs,
+                    arguments = listOf(navArgument(ExerciseProgressDestination.exerciseIdArg) {
+                        type = NavType.IntType
+                    })
+                ) {
+                    ExerciseProgressScreen(
+                        navigateToEditExercise = { exerciseId ->
+                            navController.navigate("${EditExerciseDestination.route}/$exerciseId")
+                        },
+                        navigateToWorkout = { workoutId ->
+                            navController.navigate("${WorkoutSummaryDestination.exerciseTabRoute}/$workoutId")
+                        },
+                        onNavigateUp = { navController.navigateUp() }
+                    )
+                }
+                composable(
+                    route = WorkoutSummaryDestination.exerciseTabRouteWithArgs,
+                    arguments = listOf(navArgument(WorkoutSummaryDestination.workoutIdArg) {
+                        type = NavType.IntType
+                    })
+                ) {
+                    WorkoutSummaryScreen(
+                        navigateBack = { navController.popBackStack() },
+                        onNavigateUp = { navController.navigateUp() },
+                        navigateToEditWorkout = { workoutId ->
+                            navController.navigate("${PerformWorkoutDestination.route}/$workoutId")
+                        }
                     )
                 }
                 composable(route = AddExerciseDestination.route) {
@@ -279,6 +318,7 @@ fun LiftAssistantNavHost(
             composable(route = PerformWorkoutDestination.route) {
                 PerformWorkoutScreen(
                     navigateBack = { navController.popBackStack() },
+                    navigateToExerciseHistory = navigateToExerciseHistory,
                     navigateToWorkoutSummary = { workoutId ->
                         navController.navigate(
                             "${WorkoutSummaryDestination.route}/$workoutId"
@@ -297,6 +337,7 @@ fun LiftAssistantNavHost(
             ) {
                 PerformWorkoutScreen(
                     navigateBack = { navController.popBackStack() },
+                    navigateToExerciseHistory = navigateToExerciseHistory,
                     navigateToWorkoutSummary = { workoutId ->
                         navController.navigate(
                             "${WorkoutSummaryDestination.route}/$workoutId"
@@ -316,6 +357,7 @@ fun LiftAssistantNavHost(
             ) {
                 PerformWorkoutScreen(
                     navigateBack = { navController.popBackStack() },
+                    navigateToExerciseHistory = navigateToExerciseHistory,
                     navigateToWorkoutSummary = { workoutId ->
                         navController.navigate(
                             "${WorkoutSummaryDestination.route}/$workoutId"
