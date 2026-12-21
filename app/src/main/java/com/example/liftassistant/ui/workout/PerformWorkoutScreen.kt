@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,11 +22,19 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.R
@@ -84,6 +98,23 @@ fun PerformWorkoutScreen(
     var replacing by remember { mutableStateOf<WorkoutExerciseItem?>(null) }
     var removing by remember { mutableStateOf<WorkoutExerciseItem?>(null) }
     val isEditing = uiState.isEditingFinishedWorkout
+    val snackbarHostState = remember { SnackbarHostState() }
+    val deletedMessage = uiState.deletedSet?.let { deleted ->
+        stringResource(R.string.set_deleted, deleted.index + 1, deleted.exerciseName)
+    }
+    val undoLabel = stringResource(R.string.undo)
+
+    // Each swipe-delete offers Undo; a newer delete replaces the older offer.
+    LaunchedEffect(uiState.deletedSet) {
+        val deleted = uiState.deletedSet ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = deletedMessage.orEmpty(),
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDeleteSet()
+        else viewModel.deletedSetShown(deleted)
+    }
 
     LaunchedEffect(uiState.isComplete) {
         if (uiState.isComplete) {
@@ -103,67 +134,27 @@ fun PerformWorkoutScreen(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = uiState.workout?.name
-                                ?: stringResource(PerformWorkoutDestination.titleRes),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                        if (uiState.workout != null) {
-                            Text(
-                                text = if (isEditing) {
-                                    uiState.workout?.let(::formatFinishedWorkoutTime).orEmpty()
-                                } else {
-                                    formatElapsedTime(elapsedSeconds)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
+            LiveWorkoutTopBar(
+                title = uiState.workout?.name ?: stringResource(PerformWorkoutDestination.titleRes),
+                subtitle = uiState.workout?.let { workout ->
+                    if (isEditing) formatFinishedWorkoutTime(workout) else formatElapsedTime(elapsedSeconds)
                 },
-                navigationIcon = {
-                    IconButton(onClick = navigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back_button)
-                        )
-                    }
-                },
-                actions = {
-                    if (isEditing) {
-                        IconButton(onClick = { showEditDetailsDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.edit_workout)
-                            )
-                        }
-                        TextButton(onClick = navigateBack) {
-                            Text(stringResource(R.string.done))
-                        }
-                    } else TextButton(
-                        onClick = { showEndWorkoutDialog = true },
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error
-                        )
-                    ) {
-                        Text(stringResource(R.string.end_workout))
-                    }
-                },
+                isEditing = isEditing,
+                onBack = navigateBack,
+                onEditDetails = { showEditDetailsDialog = true },
+                onDone = navigateBack,
                 scrollBehavior = scrollBehavior
             )
         },
-        floatingActionButton = {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (!isEditing) RestTimerFab()
-                AddExerciseFab(onClick = { showAddExerciseDialog = true })
-            }
-        }
+        bottomBar = {
+            LiveWorkoutBottomBar(
+                isEditing = isEditing,
+                onAddExercise = { showAddExerciseDialog = true },
+                onFinish = { showEndWorkoutDialog = true },
+                timer = { RestTimerButton() }
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         if (uiState.workout == null) {
             Box(
@@ -198,6 +189,8 @@ fun PerformWorkoutScreen(
     if (showEndWorkoutDialog) {
         EndWorkoutDialog(
             isSaving = uiState.isSaving,
+            completedSets = uiState.completedSetCount,
+            elapsed = formatElapsedTime(elapsedSeconds),
             filledInNotCompleted = uiState.filledInNotCompletedCount,
             newPrs = uiState::newPrs,
             onConfirm = viewModel::endWorkout,
@@ -351,23 +344,127 @@ internal fun PerformWorkoutContent(
     }
 }
 
+/**
+ * The workout's name over a large elapsed-time clock (or, when editing a finished workout, its
+ * date and length with Edit and Done).
+ */
 @Composable
-private fun AddExerciseFab(
-    onClick: () -> Unit,
+internal fun LiveWorkoutTopBar(
+    title: String,
+    subtitle: String?,
+    isEditing: Boolean,
+    onBack: () -> Unit,
+    onEditDetails: () -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    scrollBehavior: TopAppBarScrollBehavior? = null
+) {
+    CenterAlignedTopAppBar(
+        modifier = modifier,
+        title = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = if (isEditing) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.headlineSmall,
+                        color = if (isEditing) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.back_button)
+                )
+            }
+        },
+        actions = {
+            if (isEditing) {
+                IconButton(onClick = onEditDetails) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = stringResource(R.string.edit_workout)
+                    )
+                }
+                TextButton(onClick = onDone) {
+                    Text(stringResource(R.string.done))
+                }
+            }
+        },
+        scrollBehavior = scrollBehavior
+    )
+}
+
+/**
+ * Everything the thumb needs between sets: the rest timer, adding an exercise and finishing.
+ * Editing a finished workout only offers adding an exercise.
+ */
+@Composable
+internal fun LiveWorkoutBottomBar(
+    isEditing: Boolean,
+    onAddExercise: () -> Unit,
+    onFinish: () -> Unit,
+    timer: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    FloatingActionButton(
-        onClick = onClick,
-        modifier = modifier
+    BottomAppBar(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentPadding = PaddingValues(horizontal = Spacing.medium)
     ) {
-        Icon(
-            imageVector = Icons.Default.Add,
-            contentDescription = stringResource(R.string.add_exercise)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+        ) {
+            if (!isEditing) timer()
+            FilledTonalButton(
+                onClick = onAddExercise,
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                modifier = Modifier.height(Spacing.minTouchTarget)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize)
+                )
+                Text(
+                    text = stringResource(R.string.exercise_button),
+                    modifier = Modifier.padding(start = Spacing.small)
+                )
+            }
+            Spacer(modifier = Modifier.weight(1f))
+            if (!isEditing) {
+                Button(
+                    onClick = onFinish,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier.height(Spacing.minTouchTarget)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Flag,
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize)
+                    )
+                    Text(
+                        text = stringResource(R.string.finish),
+                        modifier = Modifier.padding(start = Spacing.small)
+                    )
+                }
+            }
+        }
     }
 }
 
-private fun formatElapsedTime(totalSeconds: Int): String {
+internal fun formatElapsedTime(totalSeconds: Int): String {
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val seconds = totalSeconds % 60

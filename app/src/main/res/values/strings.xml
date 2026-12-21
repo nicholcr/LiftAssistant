@@ -44,13 +44,20 @@
     <string name="create_and_add_new_exercise">Create and add new exercise</string>
     <string name="create_and_add_exercise">Create and add "%s"</string>
     <string name="new_exercise">New exercise</string>
-    <string name="end_workout">End workout</string>
+    <string name="finish">Finish</string>
+    <string name="finish_workout_title">Finish workout?</string>
+    <string name="exercise_button">Exercise</string>
+    <string name="set_deleted">Set %1$d of %2$s deleted</string>
+    <string name="undo">Undo</string>
+    <plurals name="finish_workout_summary">
+        <item quantity="one">%1$d set done in %2$s</item>
+        <item quantity="other">%1$d sets done in %2$s</item>
+    </plurals>
     <string name="edit_workout">Edit workout</string>
     <string name="workout_name">Name</string>
     <string name="workout_start">Start</string>
     <string name="workout_end">End</string>
     <string name="workout_end_before_start">The end must be after the start.</string>
-    <string name="end_workout_confirmation">Are you sure you want to end this workout?</string>
     <string name="no_sets_logged">No sets logged yet.</string>
     <string name="set_header">Set</string>
     <string name="weight_header">Weight</string>
@@ -162,7 +169,8 @@
     <string name="typo_check_confirm">Yes, mark complete</string>
     <string name="typo_check_fix">Fix it</string>
     <string name="new_prs_title">New PRs</string>
-    <string name="new_pr_line">%1$s: %2$s lb (was %3$s lb)</string>
+    <string name="weight_lb">%s lb</string>
+    <string name="previous_pr">was %s lb</string>
     <plurals name="complete_filled_in_sets">
         <item quantity="one">Also mark %d filled-in set complete</item>
         <item quantity="other">Also mark %d filled-in sets complete</item>

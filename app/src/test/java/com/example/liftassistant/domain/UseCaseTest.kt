@@ -200,6 +200,46 @@ class UseCaseTest {
         assertEquals(listOf(0, 1, 2), store.tables.sets.values.sortedBy { it.order }.map { it.order })
     }
 
+    @Test
+    fun undoingADeletePutsTheSetBackInPlace() = runTest {
+        val sets = (0..3).map { order ->
+            val id = store.sets.insertWorkoutSet(
+                WorkoutSet(workoutExerciseId = 5, order = order, reps = 5, weight = 100f + order)
+            ).toInt()
+            store.tables.sets.getValue(id)
+        }
+        val deleteSet = DeleteSet(store.sets, tx)
+        deleteSet(sets[1])
+
+        val restored = deleteSet.undo(sets[1], index = 1)
+
+        assertEquals(sets.map { it.id }, restored.map { it.id })
+        assertEquals(listOf(0, 1, 2, 3), restored.map { it.order })
+        assertEquals(
+            listOf(100f, 101f, 102f, 103f),
+            store.tables.sets.values.sortedBy { it.order }.map { it.weight }
+        )
+        assertEquals(sets[1].id, store.tables.sets.values.single { it.order == 1 }.id)
+    }
+
+    @Test
+    fun undoAfterOtherDeletesClampsToTheEnd() = runTest {
+        val sets = (0..1).map { order ->
+            val id = store.sets.insertWorkoutSet(
+                WorkoutSet(workoutExerciseId = 5, order = order, reps = 5, weight = 100f + order)
+            ).toInt()
+            store.tables.sets.getValue(id)
+        }
+        val deleteSet = DeleteSet(store.sets, tx)
+        deleteSet(sets[1])
+        deleteSet(sets[0])
+
+        val restored = deleteSet.undo(sets[1], index = 1)
+
+        assertEquals(listOf(sets[1].id), restored.map { it.id })
+        assertEquals(0, store.tables.sets.getValue(sets[1].id).order)
+    }
+
     // ReorderWorkoutExercises
 
     @Test
