@@ -72,6 +72,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -883,40 +884,45 @@ private fun WeeklyChart(
         pointSpacing = thickness + spacing,
         rangeProvider = rangeProvider
     )
-    val chart = rememberCartesianChart(
-        *(if (trendPoints != null) arrayOf(columnLayer, lineLayer) else arrayOf(columnLayer)),
-        startAxis = VerticalAxis.rememberStart(
-            line = null,
-            label = rememberAxisLabelComponent(style = labelStyle),
-            valueFormatter = remember { CartesianValueFormatter.decimal(decimalCount = 0) },
-            tick = null,
-            guideline = rememberAxisGuidelineComponent(fill = Fill(gridColor)),
-            itemPlacer = remember(yStep) { VerticalAxis.ItemPlacer.step(step = { yStep }) }
-        ),
-        bottomAxis = HorizontalAxis.rememberBottom(
-            line = rememberAxisLineComponent(fill = Fill(gridColor)),
-            label = rememberAxisLabelComponent(style = labelStyle),
-            valueFormatter = xFormatter,
-            tick = null,
-            guideline = null,
-            itemPlacer = remember(labelSpacing, labelOffset) {
-                HorizontalAxis.ItemPlacer.aligned(spacing = { labelSpacing }, offset = { labelOffset })
-            }
-        ),
-        decorations = if (average > 0 && trendPoints == null) listOf(averageLine) else emptyList()
-    )
-    CartesianChartHost(
-        chart = chart,
-        model = model,
-        modifier = modifier,
-        scrollState = rememberVicoScrollState(scrollEnabled = false),
-        zoomState = rememberVicoZoomState(
-            zoomEnabled = false,
-            initialZoom = Zoom.Content,
-            minZoom = Zoom.Content,
-            maxZoom = Zoom.Content
+    // rememberCartesianChart remembers with the layers spread as keys, so a different number of
+    // layers would shift the slot table and crash on recomposition (Month <-> Year). Give each
+    // layer count its own group.
+    key(trendPoints != null) {
+        val chart = rememberCartesianChart(
+            *(if (trendPoints != null) arrayOf(columnLayer, lineLayer) else arrayOf(columnLayer)),
+            startAxis = VerticalAxis.rememberStart(
+                line = null,
+                label = rememberAxisLabelComponent(style = labelStyle),
+                valueFormatter = remember { CartesianValueFormatter.decimal(decimalCount = 0) },
+                tick = null,
+                guideline = rememberAxisGuidelineComponent(fill = Fill(gridColor)),
+                itemPlacer = remember(yStep) { VerticalAxis.ItemPlacer.step(step = { yStep }) }
+            ),
+            bottomAxis = HorizontalAxis.rememberBottom(
+                line = rememberAxisLineComponent(fill = Fill(gridColor)),
+                label = rememberAxisLabelComponent(style = labelStyle),
+                valueFormatter = xFormatter,
+                tick = null,
+                guideline = null,
+                itemPlacer = remember(labelSpacing, labelOffset) {
+                    HorizontalAxis.ItemPlacer.aligned(spacing = { labelSpacing }, offset = { labelOffset })
+                }
+            ),
+            decorations = if (average > 0 && trendPoints == null) listOf(averageLine) else emptyList()
         )
-    )
+        CartesianChartHost(
+            chart = chart,
+            model = model,
+            modifier = modifier,
+            scrollState = rememberVicoScrollState(scrollEnabled = false),
+            zoomState = rememberVicoZoomState(
+                zoomEnabled = false,
+                initialZoom = Zoom.Content,
+                minZoom = Zoom.Content,
+                maxZoom = Zoom.Content
+            )
+        )
+    }
 }
 
 // ---- Consistency calendar ----
