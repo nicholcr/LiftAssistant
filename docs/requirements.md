@@ -342,7 +342,19 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
   top), filled squares on workout days, today outlined, month names above. Below it, the
   current and longest streak in weeks. A week counts if it has at least one workout; the
   current streak counts back from this week, or from last week while this week has none.
-- R-PG-14: Sets per tag and recent PRs are planned for the next PR.
+- R-PG-14: "Sets per muscle group": completed sets with at least one rep in finished
+  workouts from the last 28 days, per tag, most first, as bars scaled to the busiest tag
+  (top 10 tags). A set counts once for each tag on its exercise; Favorites is left out.
+  Hidden when there are none.
+- R-PG-15: "Recent PRs": the last 10 PRs, newest first, with the exercise, weight × the
+  most reps at it, the gain over the old best ("+5 lb") and the date. A PR is a workout
+  whose heaviest completed set beats every earlier finished workout with that exercise;
+  the first workout with an exercise is not a PR, and equal weights are not. It is worked
+  out from logged sets only, so manual PR overrides (R-WT-3) are left out. Tapping a row
+  opens that exercise's progress screen, with the Progress tab still selected.
+- R-PG-16: A finished workout's summary lists the PRs it set, by the R-PG-15 rule,
+  between the stat tiles and the exercise cards ("Bench Press 190 lb × 6, was 185 lb").
+  Editing an older workout updates the lists of later ones.
 
 ## 10. Data and platform
 

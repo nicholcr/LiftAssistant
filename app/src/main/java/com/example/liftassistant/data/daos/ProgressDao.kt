@@ -2,9 +2,12 @@ package com.example.liftassistant.data.daos
 
 import androidx.room.Dao
 import androidx.room.Query
+import com.example.liftassistant.data.PrSet
 import com.example.liftassistant.data.ProgressSet
+import com.example.liftassistant.data.TagSetCount
 import com.example.liftassistant.data.WorkoutTotals
 import kotlinx.coroutines.flow.Flow
+import java.util.Date
 
 /** Read-only queries behind the progress screens. */
 @Dao
@@ -45,4 +48,44 @@ interface ProgressDao {
         """
     )
     fun getWorkoutTotals(): Flow<List<WorkoutTotals>>
+
+    /**
+     * Every completed set with at least one rep in a finished workout, archived exercises
+     * included, oldest workout first. PR history is worked out from these.
+     */
+    @Query(
+        """
+        SELECT e.id AS exerciseId, e.name AS exerciseName, e.isBodyweight AS isBodyweight,
+            w.id AS workoutId, w.date AS date, ws.weight AS weight, ws.reps AS reps
+        FROM workout_sets ws
+        INNER JOIN workout_exercises we ON ws.workoutExerciseId = we.id
+        INNER JOIN workouts w ON we.workoutId = w.id
+        INNER JOIN exercises e ON e.id = we.exerciseId
+        WHERE w.endTime IS NOT NULL AND ws.completedAt IS NOT NULL AND ws.reps > 0
+        ORDER BY w.date, w.id
+        """
+    )
+    fun getAllCompletedSets(): Flow<List<PrSet>>
+
+    /**
+     * Completed sets per tag in finished workouts started on or after [since], most first. A set
+     * counts once for each tag on its exercise. The built-in Favorites tag isn't a muscle group,
+     * so it is left out.
+     */
+    @Query(
+        """
+        SELECT c.name AS tag, COUNT(*) AS sets
+        FROM workout_sets ws
+        INNER JOIN workout_exercises we ON ws.workoutExerciseId = we.id
+        INNER JOIN workouts w ON we.workoutId = w.id
+        INNER JOIN exercise_categories ec ON ec.exerciseId = we.exerciseId
+        INNER JOIN categories c ON c.id = ec.categoryId
+        WHERE w.endTime IS NOT NULL AND ws.completedAt IS NOT NULL AND ws.reps > 0
+            AND w.date >= :since
+            AND NOT (c.isBuiltIn AND c.name = 'Favorites')
+        GROUP BY c.id
+        ORDER BY sets DESC, c.name COLLATE NOCASE
+        """
+    )
+    fun getSetsPerTag(since: Date): Flow<List<TagSetCount>>
 }

@@ -119,6 +119,7 @@ object AppViewModelProvider {
             WorkoutSummaryViewModel(
                 liftAssistantApplication().container.workoutRepository,
                 liftAssistantApplication().container.workoutExerciseRepository,
+                liftAssistantApplication().container.progressRepository,
                 this.createSavedStateHandle()
             )
         }

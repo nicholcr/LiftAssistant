@@ -74,6 +74,13 @@ object ExerciseProgressDestination : NavigationDestination {
     override val titleRes = R.string.exercise_progress_title
     const val exerciseIdArg = "exerciseId"
     val routeWithArgs = "$route/{$exerciseIdArg}"
+
+    /**
+     * The same screen opened from the Progress tab's recent PRs, registered under that tab so it
+     * stays selected and Back returns to the dashboard.
+     */
+    const val progressTabRoute = "progress_exercise_progress"
+    val progressTabRouteWithArgs = "$progressTabRoute/{$exerciseIdArg}"
 }
 
 /** Rows of the best-reps table shown before "Show all". */

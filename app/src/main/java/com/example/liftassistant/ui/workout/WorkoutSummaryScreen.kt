@@ -2,7 +2,11 @@
 
 package com.example.liftassistant.ui.workout
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.EmojiEvents
+import com.example.liftassistant.domain.progress.PrEvent
+import com.example.liftassistant.ui.exercise.formatWeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -80,6 +84,10 @@ object WorkoutSummaryDestination : NavigationDestination {
      */
     const val exerciseTabRoute = "exercise_workout_summary"
     val exerciseTabRouteWithArgs = "$exerciseTabRoute/{$workoutIdArg}"
+
+    /** The same screen opened from an exercise page reached through the Progress tab. */
+    const val progressTabRoute = "progress_workout_summary"
+    val progressTabRouteWithArgs = "$progressTabRoute/{$workoutIdArg}"
 }
 
 @Composable
@@ -166,6 +174,11 @@ internal fun WorkoutSummaryContent(
         item {
             WorkoutSummaryHeader(uiState = uiState)
         }
+        if (uiState.newPrs.isNotEmpty()) {
+            item(key = "new_prs") {
+                SummaryPrPanel(prs = uiState.newPrs)
+            }
+        }
         items(
             items = uiState.exerciseItems,
             key = { it.workoutExercise.id }
@@ -224,6 +237,54 @@ private fun WorkoutSummaryHeader(
                 label = stringResource(R.string.summary_volume),
                 modifier = Modifier.weight(1f)
             )
+        }
+    }
+}
+
+/** The PRs this workout set, in the record color: "Bench Press   165 lb × 5 / was 155 lb" (R-PG-16). */
+@Composable
+private fun SummaryPrPanel(prs: List<PrEvent>, modifier: Modifier = Modifier) {
+    val record = MaterialTheme.extendedColors.record
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, record, MaterialTheme.shapes.large)
+            .padding(Spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(Spacing.small)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = Icons.Default.EmojiEvents, contentDescription = null, tint = record)
+            Text(
+                text = stringResource(R.string.new_prs_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = record,
+                modifier = Modifier.padding(start = Spacing.small)
+            )
+        }
+        prs.forEach { pr ->
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = pr.exerciseName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = stringResource(
+                            R.string.progress_pr_set,
+                            formatWeight(pr.weight, pr.isBodyweight),
+                            pr.reps
+                        ),
+                        style = MaterialTheme.typography.titleMedium.tabularNumbers(),
+                        color = record
+                    )
+                    Text(
+                        text = stringResource(R.string.previous_pr_any, formatWeight(pr.previousBest, pr.isBodyweight)),
+                        style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
     }
 }
