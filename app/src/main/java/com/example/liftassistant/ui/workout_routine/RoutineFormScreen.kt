@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.components.SaveButton
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
 import kotlinx.coroutines.launch
@@ -93,7 +94,18 @@ private fun RoutineFormScreen(
                 title = title,
                 canNavigateBack = true,
                 scrollBehavior = scrollBehavior,
-                navigateUp = onNavigateUp
+                navigateUp = onNavigateUp,
+                actions = {
+                    SaveButton(
+                        enabled = viewModel.formState.isValid,
+                        onClick = {
+                            coroutineScope.launch {
+                                viewModel.saveRoutine()
+                                navigateBack()
+                            }
+                        }
+                    )
+                }
             )
         },
         floatingActionButton = {
@@ -112,12 +124,6 @@ private fun RoutineFormScreen(
             onSlotUpdate = viewModel::updateSlot,
             onSlotRemove = viewModel::removeSlot,
             onSlotReorder = viewModel::reorderSlots,
-            onSaveClick = {
-                coroutineScope.launch {
-                    viewModel.saveRoutine()
-                    navigateBack()
-                }
-            },
             contentPadding = innerPadding,
             modifier = Modifier.fillMaxSize()
         )

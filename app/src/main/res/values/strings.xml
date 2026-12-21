@@ -95,8 +95,7 @@
     <string name="flexible_slot_label">Flexible</string>
     <string name="routine_name">Routine name</string>
     <string name="routine_slots_label">Exercises</string>
-    <string name="remove_slot">Remove slot</string>
-    <string name="sets_and_reps">Sets &amp; reps</string>
+    <string name="remove_slot">Remove from routine</string>
     <string name="sets_label">Sets</string>
     <string name="reps_label">Reps</string>
     <string name="reps_max_label">Up to</string>
@@ -141,6 +140,9 @@
     <string name="exercise_latest">Latest %s</string>
     <string name="exercise_pr_label">PR (lb)</string>
     <string name="more_options">More options</string>
+    <string name="expand">Show settings</string>
+    <string name="collapse">Hide settings</string>
+    <string name="bodyweight_exercise_description">Log added weight or assistance (+/−) instead of the full load</string>
     <string name="start_routine">Start %s</string>
     <string name="routine_no_exercises">No exercises yet</string>
     <plurals name="routine_exercise_count">
