@@ -25,7 +25,17 @@ data class WorkoutSummaryUiState(
     val workout: Workout? = null,
     val exerciseItems: List<WorkoutSummaryExerciseItem> = emptyList(),
     val isLoading: Boolean = true
-)
+) {
+    /** Sets that count (P-CARD-5): only completed ones. */
+    val completedSetCount: Int
+        get() = exerciseItems.sumOf { item -> item.sets.count { it.isCompleted } }
+
+    /** Total weight × reps over completed sets with added weight, in lb. */
+    val volume: Float
+        get() = exerciseItems.sumOf { item ->
+            item.sets.filter { it.isCompleted && it.weight > 0f }.sumOf { (it.weight * it.reps).toDouble() }
+        }.toFloat()
+}
 
 /** The finished workout's summary, read live so edits made on the workout screen show up. */
 class WorkoutSummaryViewModel(

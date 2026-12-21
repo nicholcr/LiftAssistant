@@ -3,11 +3,9 @@
 package com.example.liftassistant.ui.home
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,9 +16,23 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.liftassistant.ui.theme.tabularNumbers
+import java.text.DateFormat
+import java.util.Calendar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -28,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -120,7 +131,7 @@ fun HomeScreen(
     }
 
     if (showStartWorkoutDialog) {
-        StartWorkoutDialog(
+        StartWorkoutSheet(
             routineList = homeUiState.workoutRoutineList,
             onStartFreeform = {
                 showStartWorkoutDialog = false
@@ -141,7 +152,8 @@ internal fun HomeBody(
     onWorkoutClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
-    onStartWorkout: (() -> Unit)? = null
+    onStartWorkout: (() -> Unit)? = null,
+    today: Date = Date()
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -157,125 +169,239 @@ internal fun HomeBody(
                 modifier = Modifier.padding(contentPadding)
             )
         } else {
-            WorkoutList(
-                workoutList = workoutList,
+            val weeks = remember(workoutList, today) { HistoryGrouping.byWeek(workoutList, today) }
+            WorkoutHistory(
+                weeks = weeks,
+                today = today,
                 onWorkoutClick = { onWorkoutClick(it.id) },
                 contentPadding = contentPadding,
-                modifier = Modifier.padding(horizontal = Spacing.small)
+                modifier = Modifier.fillMaxSize()
             )
         }
     }
 }
 
+/** One section per week: a header with the week and its count, then its workouts as one group. */
 @Composable
-private fun WorkoutList(
-    workoutList: List<Workout>,
+private fun WorkoutHistory(
+    weeks: List<WorkoutWeek>,
+    today: Date,
     onWorkoutClick: (Workout) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn (
+    val layoutDirection = LocalLayoutDirection.current
+    LazyColumn(
         modifier = modifier,
-        contentPadding = contentPadding
+        contentPadding = PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection) + Spacing.screenMargin,
+            end = contentPadding.calculateEndPadding(layoutDirection) + Spacing.screenMargin,
+            top = contentPadding.calculateTopPadding(),
+            // Room to scroll the last workout clear of the Start workout button.
+            bottom = contentPadding.calculateBottomPadding() + 88.dp
+        )
     ) {
-        items(items = workoutList, key = { it.id }) { workout ->
-            WorkoutListItem(
-                workout = workout,
-                modifier = Modifier
-                    .padding(Spacing.small)
-                    .clickable { onWorkoutClick(workout) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun WorkoutListItem(
-    workout: Workout,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(Spacing.large),
-            verticalArrangement = Arrangement.spacedBy(Spacing.small)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = workout.name,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Spacer(Modifier.weight(1f))
-                workout.duration?.let { duration ->
-                    Text(
-                        text = formatDuration(duration),
-                        style = MaterialTheme.typography.titleMedium
-                    )
+        weeks.forEach { week ->
+            item(key = "week_${week.weekStart.time}") {
+                WeekHeader(week = week, today = today)
+            }
+            item(key = "group_${week.weekStart.time}") {
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest
+                ) {
+                    Column {
+                        week.workouts.forEachIndexed { index, workout ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 80.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
+                            WorkoutHistoryRow(workout = workout, onClick = { onWorkoutClick(workout) })
+                        }
+                    }
                 }
             }
-            Text(
-                text = formatDate(workout.date),
-                style = MaterialTheme.typography.titleMedium
-            )
         }
     }
 }
 
 @Composable
-private fun StartWorkoutDialog(
+private fun WeekHeader(week: WorkoutWeek, today: Date, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = Spacing.extraSmall, end = Spacing.extraSmall, top = Spacing.large, bottom = Spacing.small),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        Text(
+            text = when (week.weeksAgo) {
+                0 -> stringResource(R.string.history_this_week)
+                1 -> stringResource(R.string.history_last_week)
+                else -> formatWeekRange(week.weekStart, today)
+            },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = pluralStringResource(R.plurals.history_workout_count, week.workouts.size, week.workouts.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** Day block, name, start time and length; tap for the summary. */
+@Composable
+private fun WorkoutHistoryRow(workout: Workout, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.medium, vertical = Spacing.medium),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.width(48.dp)
+        ) {
+            Text(
+                text = format(workout.date, "EEE").uppercase(Locale.getDefault()),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = format(workout.date, "d"),
+                style = MaterialTheme.typography.headlineSmall
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = Spacing.medium)
+        ) {
+            Text(
+                text = workout.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = listOfNotNull(
+                    DateFormat.getTimeInstance(DateFormat.SHORT).format(workout.date),
+                    workout.duration?.let(::formatDuration)
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * Picks how to start: one of the routines, or an empty workout. A bottom sheet keeps the list
+ * within thumb reach and has room for many routines.
+ */
+@Composable
+private fun StartWorkoutSheet(
     routineList: List<WorkoutRoutine>,
     onStartFreeform: () -> Unit,
     onStartFromRoutine: (WorkoutRoutine) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.start_workout)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                if (routineList.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.select_routine),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                        items(items = routineList, key = { it.id }) { routine ->
-                            PickerListItem(
-                                title = routine.name,
-                                onClick = { onStartFromRoutine(routine) },
-                                leadingContent = {
-                                    Icon(Icons.AutoMirrored.Filled.ListAlt, contentDescription = null)
-                                }
-                            )
-                        }
-                    }
-                    HorizontalDivider()
-                }
-                PickerListItem(
-                    title = stringResource(R.string.start_freeform_workout),
-                    onClick = onStartFreeform,
-                    leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
-                    emphasized = true
-                )
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
-    )
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        StartWorkoutSheetContent(
+            routineList = routineList,
+            onStartFreeform = onStartFreeform,
+            onStartFromRoutine = onStartFromRoutine
+        )
+    }
 }
 
-private fun formatDate(date: Date): String {
-    val formatter = SimpleDateFormat("EEE, MMM d yyyy", Locale.getDefault())
-    return formatter.format(date)
+@Composable
+internal fun StartWorkoutSheetContent(
+    routineList: List<WorkoutRoutine>,
+    onStartFreeform: () -> Unit,
+    onStartFromRoutine: (WorkoutRoutine) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = Spacing.large)
+    ) {
+        Text(
+            text = stringResource(R.string.start_workout),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.padding(horizontal = Spacing.large, vertical = Spacing.small)
+        )
+        if (routineList.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.select_routine),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = Spacing.large, vertical = Spacing.small)
+            )
+            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                items(items = routineList, key = { it.id }) { routine ->
+                    PickerListItem(
+                        title = routine.name,
+                        onClick = { onStartFromRoutine(routine) },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ListAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        trailingContent = {
+                            Icon(
+                                imageVector = Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        },
+                        modifier = Modifier.padding(horizontal = Spacing.small)
+                    )
+                }
+            }
+        }
+        OutlinedButton(
+            onClick = onStartFreeform,
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.large, vertical = Spacing.medium)
+                .height(Spacing.minTouchTarget + Spacing.small)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Text(
+                text = stringResource(R.string.start_freeform_workout),
+                modifier = Modifier.padding(start = Spacing.small)
+            )
+        }
+    }
+}
+
+private fun format(date: Date, pattern: String): String =
+    SimpleDateFormat(pattern, Locale.getDefault()).format(date)
+
+/** "Dec 7 – 13", "Nov 30 – Dec 6", with the year when it isn't this year's. */
+private fun formatWeekRange(weekStart: Date, today: Date): String {
+    val start = Calendar.getInstance().apply { time = weekStart }
+    val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 6) }
+    val thisYear = Calendar.getInstance().apply { time = today }.get(Calendar.YEAR)
+    val sameMonth = start.get(Calendar.MONTH) == end.get(Calendar.MONTH)
+    val endText = format(end.time, if (sameMonth) "d" else "MMM d")
+    val year = if (end.get(Calendar.YEAR) != thisYear) ", ${end.get(Calendar.YEAR)}" else ""
+    return "${format(start.time, "MMM d")} – $endText$year"
 }
 
 @Preview(showBackground = true)

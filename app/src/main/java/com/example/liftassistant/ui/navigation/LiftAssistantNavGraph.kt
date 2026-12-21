@@ -14,7 +14,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.liftassistant.ui.theme.tabularNumbers
+import com.example.liftassistant.ui.workout.formatElapsedTime
+import kotlinx.coroutines.delay
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -357,51 +366,70 @@ private fun LiftAssistantBottomNavBar(
     }
 }
 
+/** The workout still running, with its clock, above the tabs; tap to go back to it. */
 @Composable
-private fun ActiveWorkoutBanner(
+internal fun ActiveWorkoutBanner(
     inProgressWorkout: Workout?,
     onBannerClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    now: () -> Long = System::currentTimeMillis
 ) {
     AnimatedVisibility(
         visible = inProgressWorkout != null,
         enter = expandVertically(),
         exit = shrinkVertically()
     ) {
-        Column(modifier = modifier) {
-            HorizontalDivider()
-            Surface(
-                color = MaterialTheme.colorScheme.primaryContainer
+        val start = inProgressWorkout?.date?.time
+        fun elapsed() = start?.let { ((now() - it) / 1000).coerceAtLeast(0) } ?: 0L
+        var elapsedSeconds by remember(start) { mutableLongStateOf(elapsed()) }
+        LaunchedEffect(start) {
+            while (start != null) {
+                elapsedSeconds = elapsed()
+                delay(1000L)
+            }
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = modifier
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = stringResource(R.string.resume_workout)) { onBannerClick() }
+                    .padding(horizontal = Spacing.medium, vertical = Spacing.small),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
+                Icon(
+                    imageVector = Icons.Default.FitnessCenter,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onBannerClick() }
-                        .padding(
-                            horizontal = Spacing.medium,
-                            vertical = 12.dp
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .weight(1f)
+                        .padding(horizontal = Spacing.medium)
                 ) {
-                    Column {
-                        Text(
-                            text = inProgressWorkout?.name ?: "",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                        Text(
-                            text = stringResource(R.string.workout_in_progress),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = stringResource(R.string.resume_workout),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    Text(
+                        text = inProgressWorkout?.name.orEmpty(),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = stringResource(R.string.workout_in_progress_for, formatElapsedTime(elapsedSeconds.toInt())),
+                        style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }
+                Text(
+                    text = stringResource(R.string.resume),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .padding(horizontal = Spacing.medium, vertical = Spacing.small)
+                )
             }
         }
     }
