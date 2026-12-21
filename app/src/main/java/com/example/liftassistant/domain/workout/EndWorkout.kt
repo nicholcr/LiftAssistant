@@ -16,6 +16,8 @@ import java.util.Date
  * - copies each routine slot's set scheme onto its workout exercise, so later routine edits
  *   don't change this workout (R-RT-7).
  *
+ * [endAt] replaces "now" as the end time, for a workout left running (R-WO-14).
+ *
  * Ending a workout that has already ended does nothing.
  */
 class EndWorkout(
@@ -27,10 +29,14 @@ class EndWorkout(
     private val transactionRunner: TransactionRunner,
     private val now: () -> Date = { Date() }
 ) {
-    suspend operator fun invoke(workoutId: Int, completeFilledIn: Boolean = true) = transactionRunner.run {
+    suspend operator fun invoke(
+        workoutId: Int,
+        completeFilledIn: Boolean = true,
+        endAt: Date? = null
+    ) = transactionRunner.run {
         val workout = workoutRepository.findWorkout(workoutId) ?: return@run
         if (!workout.isInProgress) return@run
-        val endedAt = now()
+        val endedAt = endAt?.takeIf { it.after(workout.date) } ?: now()
 
         workoutExerciseRepository.findExercisesForWorkout(workoutId).forEach { workoutExercise ->
             val slotScheme = workoutExercise.routineSlotId

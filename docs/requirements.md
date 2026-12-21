@@ -159,6 +159,13 @@ naming, wearables. Progress tracking and charts were added to scope on 2026-12-2
   completed sets), skip a flexible slot, and discard the whole workout (confirm).
 - R-WO-12 (decided): No rep hints in set rows. The aim is the top of the range, and the
   scheme is already shown in the card header.
+- R-WO-14 (decided 2026-12-21): Finishing a workout that has run over 4 hours, with no set
+  ticked in the last hour, asks whether it was left running and offers to end it 5 minutes
+  after the last ticked set (selected by default) or now.
+- R-WO-15 (decided 2026-12-21): If the app has been in the background for an hour with a
+  workout still in progress, a notification says so ("Upper A started 2h 5m ago"); tapping
+  it opens the app. Coming back to the app cancels it. On by default; Settings can turn it
+  off. The live workout screen asks for notification permission if it is missing.
   - A resolved flexible slot moves to the end of the list instead of keeping its place.
   - Unresolved flexible slots are kept as empty rows after the workout ends.
   - Fixed slot notes are not shown during the workout, only flexible slot notes.
@@ -359,6 +366,12 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
 - R-PG-16: A finished workout's summary lists the PRs it set, by the R-PG-15 rule,
   between the stat tiles and the exercise cards ("Bench Press 190 lb × 6, was 185 lb").
   Editing an older workout updates the lists of later ones.
+- R-PG-17 (decided 2026-12-21): "Workouts left running" lists finished workouts that ran
+  over 4 hours, newest first, with the recorded and suggested duration. The suggested end
+  is 5 minutes after the last set ticked by hand (sets completed by Finish carry the end
+  time and are ignored); with none, the start plus the median length of the normal
+  workouts (1 hour if there are none). Fix (one, or Fix all) changes only end times, with
+  Undo. Reached from a banner on the Progress tab when any are found, and from Settings.
 
 ## 10. Data and platform
 

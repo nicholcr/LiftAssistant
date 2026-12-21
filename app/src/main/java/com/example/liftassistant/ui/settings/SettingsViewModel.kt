@@ -11,6 +11,7 @@ class SettingsViewModel(private val appSettings: AppSettings) : ViewModel() {
     val settings: StateFlow<Settings> = appSettings.settings
 
     fun setAutoStartRestTimer(enabled: Boolean) = appSettings.setAutoStartRestTimer(enabled)
+    fun setRemindOpenWorkout(enabled: Boolean) = appSettings.setRemindOpenWorkout(enabled)
     fun setThemeMode(mode: ThemeMode) = appSettings.setThemeMode(mode)
     fun setColorScheme(choice: ColorSchemeChoice) = appSettings.setColorScheme(choice)
 }

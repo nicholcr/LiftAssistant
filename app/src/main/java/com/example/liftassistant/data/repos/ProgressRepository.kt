@@ -3,6 +3,7 @@ package com.example.liftassistant.data.repos
 import com.example.liftassistant.data.PrSet
 import com.example.liftassistant.data.ProgressSet
 import com.example.liftassistant.data.TagSetCount
+import com.example.liftassistant.data.WorkoutTiming
 import com.example.liftassistant.data.WorkoutTotals
 import kotlinx.coroutines.flow.Flow
 import java.util.Date
@@ -20,4 +21,7 @@ interface ProgressRepository {
 
     /** Completed sets per tag in workouts started on or after [since], most first. */
     fun getSetsPerTagStream(since: Date): Flow<List<TagSetCount>>
+
+    /** Every finished workout's start, end and last ticked set, oldest first. */
+    fun getWorkoutTimingsStream(): Flow<List<WorkoutTiming>>
 }

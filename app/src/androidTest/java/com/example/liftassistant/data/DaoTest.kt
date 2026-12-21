@@ -271,6 +271,26 @@ class DaoTest {
     }
 
     @Test
+    fun workoutTimingsIgnoreSetsCompletedAtTheEnd() = runTest {
+        val bench = exercise("Bench")
+        val start = 1_000_000L
+        val end = start + 50 * 3_600_000L
+        val workoutId = workout(date = start, endTime = end)
+        val we = workoutExercise(workoutId, bench, order = 0)
+        db.workoutSetDao().insert(WorkoutSet(workoutExerciseId = we, order = 0, reps = 8, weight = 135f, completedAt = Date(start + 600_000)))
+        db.workoutSetDao().insert(WorkoutSet(workoutExerciseId = we, order = 1, reps = 8, weight = 135f, completedAt = Date(start + 1_800_000)))
+        // Completed by Finish, at the end time.
+        db.workoutSetDao().insert(WorkoutSet(workoutExerciseId = we, order = 2, reps = 8, weight = 135f, completedAt = Date(end)))
+        val empty = workout(date = end + 1_000, endTime = end + 3_600_000)
+        workout(date = end + 9_000_000, endTime = null)
+
+        val timings = db.progressDao().getWorkoutTimings().first()
+        assertEquals(listOf(workoutId, empty), timings.map { it.workoutId })
+        assertEquals(Date(start + 1_800_000), timings[0].lastSetAt)
+        assertNull(timings[1].lastSetAt)
+    }
+
+    @Test
     fun lastTimeIsThePreviousFinishedWorkoutWithCompletedSets() = runTest {
         val bench = exercise("Bench")
         val older = workout(date = 1_000)

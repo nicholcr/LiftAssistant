@@ -1,5 +1,7 @@
 package com.example.liftassistant
 
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -51,6 +53,22 @@ class MainActivity : ComponentActivity() {
                     LiftAssistantApp()
                 }
             }
+        }
+    }
+
+    // R-WO-15: remind about an open workout once the app has been in the background a while.
+    override fun onStart() {
+        super.onStart()
+        (application as LiftAssistantApplication).container.workoutReminder.cancel()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        val container = (application as LiftAssistantApplication).container
+        if (!container.settings.settings.value.remindOpenWorkout) return
+        lifecycleScope.launch {
+            if (container.workoutRepository.findInProgressWorkout() != null) container.workoutReminder.schedule()
         }
     }
 

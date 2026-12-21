@@ -3,6 +3,7 @@ package com.example.liftassistant.data.repos
 import com.example.liftassistant.data.PrSet
 import com.example.liftassistant.data.ProgressSet
 import com.example.liftassistant.data.TagSetCount
+import com.example.liftassistant.data.WorkoutTiming
 import com.example.liftassistant.data.WorkoutTotals
 import com.example.liftassistant.data.daos.ProgressDao
 import kotlinx.coroutines.flow.Flow
@@ -22,4 +23,6 @@ class OfflineProgressRepository(
 
     override fun getSetsPerTagStream(since: Date): Flow<List<TagSetCount>> =
         progressDao.getSetsPerTag(since)
+
+    override fun getWorkoutTimingsStream(): Flow<List<WorkoutTiming>> = progressDao.getWorkoutTimings()
 }

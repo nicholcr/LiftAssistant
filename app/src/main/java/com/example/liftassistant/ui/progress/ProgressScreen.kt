@@ -126,6 +126,7 @@ private const val CALENDAR_WEEKS = 26
 @Composable
 fun ProgressScreen(
     navigateToExercise: (Int) -> Unit,
+    navigateToLongWorkouts: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProgressViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
@@ -157,6 +158,8 @@ fun ProgressScreen(
                 tagSets = uiState.tagSets,
                 recentPrs = uiState.recentPrs,
                 onPrClick = navigateToExercise,
+                longWorkoutCount = uiState.longWorkoutCount,
+                onReviewLongWorkouts = navigateToLongWorkouts,
                 contentPadding = innerPadding,
                 modifier = Modifier.fillMaxSize()
             )
@@ -172,6 +175,8 @@ internal fun ProgressContent(
     recentPrs: List<PrEvent> = emptyList(),
     onPrClick: (Int) -> Unit = {},
     initialPeriod: Period = Period.WEEK,
+    longWorkoutCount: Int = 0,
+    onReviewLongWorkouts: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
     now: Long = System.currentTimeMillis(),
     timeZone: TimeZone = TimeZone.getDefault()
@@ -204,6 +209,11 @@ internal fun ProgressContent(
         verticalArrangement = Arrangement.spacedBy(Spacing.listGap),
         modifier = modifier
     ) {
+        if (longWorkoutCount > 0) {
+            item(key = "long_workouts") {
+                LongWorkoutsBanner(count = longWorkoutCount, onReview = onReviewLongWorkouts)
+            }
+        }
         item(key = "totals") {
             PeriodTotalsSection(period = period, onPeriodChange = { period = it }, comparison = comparison, today = today)
         }

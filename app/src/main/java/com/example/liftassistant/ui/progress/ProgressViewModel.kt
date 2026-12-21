@@ -6,6 +6,7 @@ import com.example.liftassistant.data.TagSetCount
 import com.example.liftassistant.data.WorkoutTotals
 import com.example.liftassistant.data.repos.ProgressRepository
 import com.example.liftassistant.domain.progress.PrEvent
+import com.example.liftassistant.domain.progress.LongWorkouts
 import com.example.liftassistant.domain.progress.PrHistory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,9 +27,16 @@ class ProgressViewModel(
         progressRepository.getWorkoutTotalsStream(),
         progressRepository.getSetsPerTagStream(Date(now() - TAG_WINDOW_DAYS * DAY_MILLIS)),
         progressRepository.getAllCompletedSetsStream()
-            .map { PrHistory.recent(PrHistory.events(it), RECENT_PR_COUNT) }
-    ) { workouts, tagSets, recentPrs ->
-        ProgressUiState(workouts = workouts, tagSets = tagSets, recentPrs = recentPrs, isLoading = false)
+            .map { PrHistory.recent(PrHistory.events(it), RECENT_PR_COUNT) },
+        progressRepository.getWorkoutTimingsStream().map { LongWorkouts.find(it).size }
+    ) { workouts, tagSets, recentPrs, longWorkoutCount ->
+        ProgressUiState(
+            workouts = workouts,
+            tagSets = tagSets,
+            recentPrs = recentPrs,
+            longWorkoutCount = longWorkoutCount,
+            isLoading = false
+        )
     }
         .flowOn(Dispatchers.Default)
         .stateIn(
@@ -54,5 +62,7 @@ data class ProgressUiState(
     val tagSets: List<TagSetCount> = emptyList(),
     /** Newest first. */
     val recentPrs: List<PrEvent> = emptyList(),
+    /** Finished workouts that look left running (R-PG-17). */
+    val longWorkoutCount: Int = 0,
     val isLoading: Boolean = true
 )

@@ -69,6 +69,8 @@ import com.example.liftassistant.ui.exercise.ExerciseProgressScreen
 import com.example.liftassistant.ui.home.HomeDestination
 import com.example.liftassistant.ui.progress.ProgressDestination
 import com.example.liftassistant.ui.progress.ProgressScreen
+import com.example.liftassistant.ui.progress.LongWorkoutsDestination
+import com.example.liftassistant.ui.progress.LongWorkoutsScreen
 import com.example.liftassistant.ui.home.HomeScreen
 import com.example.liftassistant.ui.home.HomeViewModel
 import com.example.liftassistant.ui.workout.PerformWorkoutDestination
@@ -322,7 +324,16 @@ fun LiftAssistantNavHost(
                     ProgressScreen(
                         navigateToExercise = { exerciseId ->
                             navController.navigate("${ExerciseProgressDestination.progressTabRoute}/$exerciseId")
-                        }
+                        },
+                        navigateToLongWorkouts = { navController.navigate(LongWorkoutsDestination.route) }
+                    )
+                }
+                composable(route = LongWorkoutsDestination.route) {
+                    LongWorkoutsScreen(
+                        navigateToWorkout = { workoutId ->
+                            navController.navigate("${WorkoutSummaryDestination.progressTabRoute}/$workoutId")
+                        },
+                        onNavigateUp = { navController.navigateUp() }
                     )
                 }
                 composable(
@@ -358,7 +369,10 @@ fun LiftAssistantNavHost(
             }
 
             composable(route = SettingsDestination.route) {
-                SettingsScreen(onNavigateUp = { navController.navigateUp() })
+                SettingsScreen(
+                    onNavigateUp = { navController.navigateUp() },
+                    navigateToLongWorkouts = { navController.navigate(LongWorkoutsDestination.route) }
+                )
             }
             composable(route = PerformWorkoutDestination.route) {
                 PerformWorkoutScreen(

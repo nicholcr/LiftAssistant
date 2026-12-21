@@ -67,6 +67,12 @@ object AppViewModelProvider {
         initializer {
             ProgressViewModel(liftAssistantApplication().container.progressRepository)
         }
+        initializer {
+            com.example.liftassistant.ui.progress.LongWorkoutsViewModel(
+                liftAssistantApplication().container.progressRepository,
+                liftAssistantApplication().container.workoutRepository
+            )
+        }
 
         // Workout Routine
         initializer {

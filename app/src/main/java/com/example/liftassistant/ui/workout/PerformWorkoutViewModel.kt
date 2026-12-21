@@ -106,6 +106,10 @@ data class PerformWorkoutUiState(
     val completedSetCount: Int
         get() = exerciseItems.sumOf { item -> item.sets.count { it.isCompleted } }
 
+    /** When the last set was ticked, if any was. */
+    val lastSetCompletedAt: java.util.Date?
+        get() = exerciseItems.flatMap { it.sets }.mapNotNull { it.completedAt }.maxOrNull()
+
     /** Sets filled in but not ticked; ending the workout offers to complete them. */
     val filledInNotCompletedCount: Int
         get() = exerciseItems.sumOf { item ->
@@ -444,11 +448,11 @@ class PerformWorkoutViewModel(
         viewModelScope.launch { reorderWorkoutExercises(reordered) }
     }
 
-    fun endWorkout(completeFilledIn: Boolean) {
+    fun endWorkout(completeFilledIn: Boolean, endAt: java.util.Date? = null) {
         val workoutId = uiState.value.workout?.id ?: return
         viewModelScope.launch {
             progress.update { it.copy(isSaving = true) }
-            endWorkoutUseCase(workoutId, completeFilledIn)
+            endWorkoutUseCase(workoutId, completeFilledIn, endAt)
             progress.update { it.copy(isSaving = false, isComplete = true) }
         }
     }
