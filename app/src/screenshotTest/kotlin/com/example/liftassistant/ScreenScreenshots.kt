@@ -28,6 +28,8 @@ import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.exercise.ExerciseListBody
+import com.example.liftassistant.ui.progress.ProgressContent
+import com.example.liftassistant.ui.progress.sampleProgressWorkouts
 import com.example.liftassistant.ui.exercise.ExerciseProgressContent
 import com.example.liftassistant.ui.exercise.ExerciseProgressUiState
 import com.example.liftassistant.ui.exercise.sampleExerciseProgressUiState
@@ -541,6 +543,42 @@ fun ExerciseProgressEmptyScreenshot() {
                 now = now.time,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+    }
+}
+
+// ---- Progress tab ----
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ProgressScreenScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.progress_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 3) }
+        ) { padding ->
+            ProgressContent(
+                workouts = sampleProgressWorkouts(now.time),
+                contentPadding = padding,
+                now = now.time,
+                timeZone = java.util.TimeZone.getTimeZone("UTC"),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ProgressEmptyScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.progress_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 3) }
+        ) { padding ->
+            ProgressContent(workouts = emptyList(), contentPadding = padding, now = now.time, modifier = Modifier.fillMaxSize())
         }
     }
 }

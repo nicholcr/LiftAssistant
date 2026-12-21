@@ -12,6 +12,7 @@
     <string name="tab_history">History</string>
     <string name="tab_exercises">Exercises</string>
     <string name="tab_routines">Routines</string>
+    <string name="tab_progress">Progress</string>
     <string name="exercise_list_title">Exercises</string>
     <string name="add_exercise">Add exercise</string>
     <string name="edit_exercise">Edit exercise</string>
@@ -269,4 +270,27 @@
     <string name="chart_new_best">New best</string>
     <string name="chart_reps_suffix">reps</string>
     <string name="chart_no_workouts_in_range">No workouts in this range.</string>
+    <!-- Progress tab (R-PG-10..13) -->
+    <string name="progress_title">Progress</string>
+    <string name="progress_empty_title">No finished workouts yet</string>
+    <string name="progress_empty_message">Finish a workout and your weekly totals, streaks and calendar will show up here.</string>
+    <string name="progress_this_week">This week</string>
+    <string name="progress_this_month">This month</string>
+    <string name="progress_last_week">Last week</string>
+    <string name="progress_last_month">Last month</string>
+    <string name="progress_workouts">Workouts</string>
+    <string name="progress_time">Time</string>
+    <string name="progress_weekly_title">Workouts per week</string>
+    <string name="progress_weekly_average">Average %1$s a week over the last %2$d weeks</string>
+    <string name="progress_consistency_title">Consistency</string>
+    <string name="progress_consistency_subtitle">Each square is a day; filled days had a workout.</string>
+    <string name="progress_current_streak">Current streak</string>
+    <string name="progress_longest_streak">Longest streak</string>
+    <plurals name="progress_weeks">
+        <item quantity="one">%d week</item>
+        <item quantity="other">%d weeks</item>
+    </plurals>
+    <string name="progress_day_mon">Mon</string>
+    <string name="progress_day_wed">Wed</string>
+    <string name="progress_day_fri">Fri</string>
 </resources>

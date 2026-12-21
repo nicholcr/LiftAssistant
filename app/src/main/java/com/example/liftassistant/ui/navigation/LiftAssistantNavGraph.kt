@@ -67,6 +67,8 @@ import com.example.liftassistant.ui.exercise.ExerciseListScreen
 import com.example.liftassistant.ui.exercise.ExerciseProgressDestination
 import com.example.liftassistant.ui.exercise.ExerciseProgressScreen
 import com.example.liftassistant.ui.home.HomeDestination
+import com.example.liftassistant.ui.progress.ProgressDestination
+import com.example.liftassistant.ui.progress.ProgressScreen
 import com.example.liftassistant.ui.home.HomeScreen
 import com.example.liftassistant.ui.home.HomeViewModel
 import com.example.liftassistant.ui.workout.PerformWorkoutDestination
@@ -309,6 +311,15 @@ fun LiftAssistantNavHost(
                         navigateBack = { navController.popBackStack() },
                         onNavigateUp = { navController.navigateUp() }
                     )
+                }
+            }
+
+            navigation(
+                route = BottomNavItem.Progress.route,
+                startDestination = ProgressDestination.route
+            ) {
+                composable(route = ProgressDestination.route) {
+                    ProgressScreen()
                 }
             }
 

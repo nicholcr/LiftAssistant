@@ -28,9 +28,9 @@ data class ExerciseSession(
     val repsAtTopWeight: Int
         get() = sets.filter { it.weight == topWeight }.maxOf { it.reps }
 
-    /** Total weight × reps. Bodyweight exercises count only the added (or assisting) weight. */
+    /** Total weight × reps over sets with added weight, as the workout summary counts it. */
     val volume: Float
-        get() = sets.fold(0f) { total, set -> total + set.weight * set.reps }
+        get() = sets.filter { it.weight > 0f }.fold(0f) { total, set -> total + set.weight * set.reps }
 }
 
 /**

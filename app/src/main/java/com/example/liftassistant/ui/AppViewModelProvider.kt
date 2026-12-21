@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.liftassistant.LiftAssistantApplication
 import com.example.liftassistant.ui.exercise.ExerciseFormViewModel
 import com.example.liftassistant.ui.exercise.ExerciseProgressViewModel
+import com.example.liftassistant.ui.progress.ProgressViewModel
 import com.example.liftassistant.ui.exercise.ExerciseListViewModel
 import com.example.liftassistant.ui.home.HomeViewModel
 import com.example.liftassistant.ui.settings.SettingsViewModel
@@ -60,6 +61,11 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.progressRepository,
                 this.createSavedStateHandle()
             )
+        }
+
+        // Progress
+        initializer {
+            ProgressViewModel(liftAssistantApplication().container.progressRepository)
         }
 
         // Workout Routine
