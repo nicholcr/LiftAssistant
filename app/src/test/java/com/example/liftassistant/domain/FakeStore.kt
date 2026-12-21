@@ -21,6 +21,7 @@ import com.example.liftassistant.data.repos.RoutineSlotRepository
 import com.example.liftassistant.data.repos.WorkoutExerciseRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
 import com.example.liftassistant.data.repos.WorkoutRoutineRepository
+import com.example.liftassistant.data.RoutineSearchTerm
 import com.example.liftassistant.data.repos.WorkoutSetRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -145,6 +146,7 @@ class FakeStore {
     val routines = object : WorkoutRoutineRepository {
         override fun getAllWorkoutRoutineStream() = flowOf(tables.routines.values.toList())
         override fun getWorkoutRoutineStream(id: Int) = flowOf(tables.routines[id])
+        override fun getRoutineSearchTermsStream() = flowOf(emptyList<RoutineSearchTerm>())
         override suspend fun insertWorkoutRoutine(workoutRoutine: WorkoutRoutine): Long {
             val (id, row) = idOr(workoutRoutine.id, { workoutRoutine.copy(id = it) }, workoutRoutine)
             write("insertWorkoutRoutine") { copy(routines = routines + (id to row)) }

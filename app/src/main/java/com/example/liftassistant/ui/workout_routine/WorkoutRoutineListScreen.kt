@@ -35,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,9 +48,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.data.RoutineSearchTerm
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
+import com.example.liftassistant.ui.search.ListSearch
+import com.example.liftassistant.ui.search.SearchField
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 
 object WorkoutRoutineListDestination : NavigationDestination {
@@ -69,6 +73,7 @@ fun WorkoutRoutineListScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiState by viewModel.uiState.collectAsState()
     var routineToDelete by remember { mutableStateOf<WorkoutRoutine?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -94,6 +99,9 @@ fun WorkoutRoutineListScreen(
     ) { innerPadding ->
         WorkoutRoutineListBody(
             routineList = uiState.workoutRoutineList,
+            searchTerms = uiState.searchTerms,
+            searchQuery = searchQuery,
+            onSearchQueryChange = { searchQuery = it },
             onRoutineClick = navigateToWorkoutRoutine,
             onEditClick = navigateToEditWorkoutRoutine,
             onDeleteClick = { routineToDelete = it },
@@ -117,36 +125,58 @@ fun WorkoutRoutineListScreen(
 @Composable
 private fun WorkoutRoutineListBody(
     routineList: List<WorkoutRoutine>,
+    searchTerms: List<RoutineSearchTerm>,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onRoutineClick: (Int) -> Unit,
     onEditClick: (Int) -> Unit,
     onDeleteClick: (WorkoutRoutine) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
+    val results = remember(routineList, searchTerms, searchQuery) {
+        ListSearch.filterRoutines(routineList, searchTerms, searchQuery)
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
     ) {
-        if (routineList.isEmpty()) {
+        SearchField(
+            query = searchQuery,
+            onQueryChange = onSearchQueryChange,
+            placeholder = stringResource(R.string.search_routines),
+            modifier = Modifier.padding(
+                start = dimensionResource(R.dimen.padding_medium),
+                end = dimensionResource(R.dimen.padding_medium),
+                top = contentPadding.calculateTopPadding(),
+                bottom = dimensionResource(R.dimen.padding_small)
+            )
+        )
+        if (results.isEmpty()) {
             Text(
-                text = stringResource(R.string.empty_routine_list),
+                text = stringResource(
+                    if (routineList.isEmpty()) R.string.empty_routine_list
+                    else R.string.empty_searched_routine_list
+                ),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(contentPadding)
+                modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium))
             )
         } else {
             LazyColumn(
-                contentPadding = contentPadding,
+                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                 modifier = Modifier.padding(
                     horizontal = dimensionResource(R.dimen.padding_small)
                 )
             ) {
                 items(
-                    items = routineList,
-                    key = { it.id }
-                ) { routine ->
+                    items = results,
+                    key = { it.routine.id }
+                ) { result ->
+                    val routine = result.routine
                     WorkoutRoutineCard(
                         routine = routine,
+                        matchedTerms = result.matchedTerms,
                         onRoutineClick = { onRoutineClick(routine.id) },
                         onEditClick = { onEditClick(routine.id) },
                         onDeleteClick = { onDeleteClick(routine) },
@@ -163,6 +193,7 @@ private fun WorkoutRoutineListBody(
 @Composable
 private fun WorkoutRoutineCard(
     routine: WorkoutRoutine,
+    matchedTerms: List<String>,
     onRoutineClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -179,11 +210,19 @@ private fun WorkoutRoutineCard(
                 .padding(dimensionResource(R.dimen.padding_medium)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = routine.name,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = routine.name,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                if (matchedTerms.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.routine_search_includes, matchedTerms.joinToString(", ")),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             IconButton(onClick = onEditClick) {
                 Icon(
                     imageVector = Icons.Default.Edit,
@@ -231,6 +270,9 @@ private fun WorkoutRoutineListEmptyPreview() {
     LiftAssistantTheme {
         WorkoutRoutineListBody(
             routineList = emptyList(),
+            searchTerms = emptyList(),
+            searchQuery = "",
+            onSearchQueryChange = {},
             onRoutineClick = {},
             onEditClick = {},
             onDeleteClick = {}
@@ -249,6 +291,9 @@ private fun WorkoutRoutineListPopulatedPreview() {
                 WorkoutRoutine(id = 3, name = "Legs A"),
                 WorkoutRoutine(id = 4, name = "Legs B")
             ),
+            searchTerms = listOf(RoutineSearchTerm(routineId = 1, term = "Bench Press")),
+            searchQuery = "bench",
+            onSearchQueryChange = {},
             onRoutineClick = {},
             onEditClick = {},
             onDeleteClick = {}
