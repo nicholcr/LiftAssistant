@@ -338,26 +338,34 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
 
 - R-PG-10: A fourth bottom tab, Progress (decided 2026-12-21), after Routines. Weeks
   start on Monday; a workout counts on the day it started. Only finished workouts count.
-- R-PG-11: A This week / This month / All time switch over four tiles: workouts, time
-  (sum of durations), completed sets and volume (lb, weight × reps over completed sets with
-  added weight, as the workout summary counts it). For a week or month each tile shows the
-  whole previous one underneath ("Last week 4"), and a line under the switch gives both
-  date ranges ("Dec 21 – Dec 27, compared with Dec 14 – Dec 20"; weeks run Monday to
-  Sunday, months 1st to last day). All time covers every finished workout ("Since Mar 3,
-  2025") and shows averages instead: workouts a week (over the weeks since the first
-  workout, this one included) and time, sets and volume per workout.
-- R-PG-12: "Workouts per week": bars for the last 12 weeks including empty ones, this week
-  last and lighter while it is under way, with a dashed line at the average of the 11
-  finished weeks.
-- R-PG-13: "Consistency": a calendar of the last 26 weeks (a column per week, Monday on
-  top), filled squares on workout days, today outlined, month names above. Below it, the
-  current and longest streak in weeks. A week counts if it has at least one workout; the
-  current streak counts back from this week, or from last week while this week has none.
-- R-PG-14: "Sets per muscle group": completed sets with at least one rep in finished
-  workouts from the last 28 days, per tag, most first, as bars scaled to the busiest tag
-  (top 10 tags). A set counts once for each tag on its exercise; Favorites is left out.
-  Hidden when there are none.
-- R-PG-15: "Recent PRs": the last 10 PRs, newest first, with the exercise, weight × the
+- R-PG-11 (revised 2026-12-21): A range bar sets what the whole tab shows, except the
+  streaks. Chips: Week (Monday to Sunday), Month, 3 mo (this month and the two before),
+  Year (calendar year) and All time (first workout to today). ‹ › step to the period before
+  or after (not past today or before the first workout). Tapping the dates (calendar
+  icon) picks any range up to today, a single day included; ‹ › then step by its length.
+  Four tiles: workouts, time (sum of durations), completed sets and volume (lb, weight ×
+  reps over completed sets with added weight, as the workout summary counts it), each with
+  the equally long period before underneath ("Previous 4"), whose dates are shown under
+  the range ("Compared with Dec 8 – Dec 14"). All time has nothing before it, so it shows
+  averages instead: workouts a week (over the weeks since the first workout, this one
+  included) and time, sets and volume per workout. The tab opens on the current week.
+- R-PG-12 (revised 2026-12-21): A workouts chart over the range, with empty bars: per day
+  for ranges up to 31 days, per week up to 186 days, per month beyond. The bar holding
+  today is lighter while under way; a dashed line marks the average of the bars that have
+  ended.
+- R-PG-13 (revised 2026-12-21): "Consistency": a calendar of the range's weeks (a column
+  per week, Monday on top), filled squares on workout days, today outlined, month names
+  above; days outside the range or after today are blank. Long ranges scroll sideways,
+  opening on the latest weeks; a one-week range shows no calendar (the daily chart covers
+  it). Below it, the current and longest streak in weeks, always counted over all
+  workouts. A week counts if it has at least one workout; the current streak counts back
+  from this week, or from last week while this week has none.
+- R-PG-14 (revised 2026-12-21): "Sets per muscle group": completed sets with at least one
+  rep in finished workouts started within the range, per tag, most first, as bars scaled
+  to the busiest tag (top 10 tags). A set counts once for each tag on its exercise;
+  Favorites is left out.
+- R-PG-15 (revised 2026-12-21): "PRs": the PRs set within the range, newest first (the
+  latest 10 shown, with a count when there are more), with the exercise, weight × the
   most reps at it, the gain over the old best ("+5 lb") and the date. A PR is a workout
   whose heaviest completed set beats every earlier finished workout with that exercise;
   the first workout with an exercise is not a PR, and equal weights are not. It is worked

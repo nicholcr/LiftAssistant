@@ -602,6 +602,28 @@ fun ProgressScreenScreenshot() {
     }
 }
 
+/** The Progress tab on 3 months: bars per week, the calendar over the range (R-PG-11..13). */
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ProgressThreeMonthsScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.progress_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 3) }
+        ) { padding ->
+            ProgressContent(
+                workouts = sampleProgressWorkouts(now.time),
+                contentPadding = padding,
+                now = now.time,
+                timeZone = java.util.TimeZone.getTimeZone("UTC"),
+                selection = com.example.liftassistant.domain.progress.RangeSelection(com.example.liftassistant.domain.progress.RangePreset.THREE_MONTHS),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
 /** The Progress tab on All time: totals since the first workout, with averages (R-PG-11). */
 @PreviewTest
 @PhonePreviews
@@ -617,7 +639,7 @@ fun ProgressAllTimeScreenshot() {
                 contentPadding = padding,
                 now = now.time,
                 timeZone = java.util.TimeZone.getTimeZone("UTC"),
-                initialPeriod = com.example.liftassistant.domain.progress.Period.ALL_TIME,
+                selection = com.example.liftassistant.domain.progress.RangeSelection(com.example.liftassistant.domain.progress.RangePreset.ALL_TIME),
                 modifier = Modifier.fillMaxSize()
             )
         }

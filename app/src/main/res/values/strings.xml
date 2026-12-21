@@ -278,6 +278,25 @@
     <string name="progress_this_week">This week</string>
     <string name="progress_this_month">This month</string>
     <string name="progress_all_time">All time</string>
+    <string name="progress_range_week">Week</string>
+    <string name="progress_range_month">Month</string>
+    <string name="progress_range_3_months">3 mo</string>
+    <string name="progress_range_year">Year</string>
+    <string name="progress_range_custom">Pick dates</string>
+    <string name="progress_range_earlier">Earlier</string>
+    <string name="progress_range_later">Later</string>
+    <string name="progress_compared_with">Compared with %s</string>
+    <string name="progress_previous">Previous</string>
+    <string name="progress_per_day_title">Workouts per day</string>
+    <string name="progress_per_month_title">Workouts per month</string>
+    <string name="progress_per_day_average">Average %s a day</string>
+    <string name="progress_per_week_average">Average %s a week</string>
+    <string name="progress_per_month_average">Average %s a month</string>
+    <string name="progress_tags_none">No completed sets in this range.</string>
+    <plurals name="progress_prs_count">
+        <item quantity="one">%1$d PR in this range</item>
+        <item quantity="other">%1$d PRs in this range; the latest %2$d shown</item>
+    </plurals>
     <!-- Workouts left running (R-PG-17) -->
     <string name="long_workouts_title">Workouts left running</string>
     <string name="long_workouts_intro">These workouts ran over %1$d hours, which inflates your time totals. Fix sets the end to shortly after your last set; your sets don\'t change.</string>
@@ -330,8 +349,8 @@
     <string name="progress_day_wed">Wed</string>
     <string name="progress_day_fri">Fri</string>
     <string name="progress_tags_title">Sets per muscle group</string>
-    <string name="progress_tags_subtitle">Completed sets in the last 4 weeks. A set counts once for each tag on its exercise.</string>
-    <string name="progress_recent_prs_title">Recent PRs</string>
+    <string name="progress_tags_subtitle">Completed sets in this range. A set counts once for each tag on its exercise.</string>
+    <string name="progress_recent_prs_title">PRs</string>
     <string name="progress_pr_set">%1$s × %2$d</string>
     <string name="progress_pr_gain">+%s lb</string>
 </resources>

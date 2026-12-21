@@ -21,8 +21,8 @@ class OfflineProgressRepository(
     override fun getAllCompletedSetsStream(): Flow<List<PrSet>> =
         progressDao.getAllCompletedSets()
 
-    override fun getSetsPerTagStream(since: Date): Flow<List<TagSetCount>> =
-        progressDao.getSetsPerTag(since)
+    override fun getSetsPerTagStream(since: Date, until: Date): Flow<List<TagSetCount>> =
+        progressDao.getSetsPerTag(since, until)
 
     override fun getWorkoutTimingsStream(): Flow<List<WorkoutTiming>> = progressDao.getWorkoutTimings()
 }
