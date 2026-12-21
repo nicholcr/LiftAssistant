@@ -602,6 +602,28 @@ fun ProgressScreenScreenshot() {
     }
 }
 
+/** The Progress tab on Month: a bar per day (R-PG-12). */
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ProgressMonthScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.progress_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 3) }
+        ) { padding ->
+            ProgressContent(
+                workouts = sampleProgressWorkouts(now.time),
+                contentPadding = padding,
+                now = now.time,
+                timeZone = java.util.TimeZone.getTimeZone("UTC"),
+                selection = com.example.liftassistant.domain.progress.RangeSelection(com.example.liftassistant.domain.progress.RangePreset.MONTH),
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
 /** The Progress tab on 3 months: bars per week, the calendar over the range (R-PG-11..13). */
 @PreviewTest
 @PhonePreviews
