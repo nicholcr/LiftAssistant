@@ -28,6 +28,11 @@ import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.exercise.ExerciseListBody
 import com.example.liftassistant.ui.home.HomeBody
+import com.example.liftassistant.data.RoutineSlot
+import com.example.liftassistant.ui.workout_routine.RoutineSlotItem
+import com.example.liftassistant.ui.workout_routine.WorkoutRoutineContent
+import com.example.liftassistant.ui.workout_routine.WorkoutRoutineUiState
+import androidx.compose.material.icons.filled.PlayArrow
 import com.example.liftassistant.ui.home.StartWorkoutSheetContent
 import com.example.liftassistant.ui.navigation.ActiveWorkoutBanner
 import androidx.compose.foundation.background
@@ -340,11 +345,10 @@ fun ExercisesScreenScreenshot() {
                 exerciseList = exercises,
                 allCategories = listOf(chest, back, legs, push, pull),
                 stats = stats,
-                expandedExerciseId = 1,
                 selectedCategoryId = null,
                 searchQuery = "",
-                onSearchQueryChange = {}, onCategoryFilterClick = {}, onCardClick = {},
-                onEditClick = {}, onDeleteClick = {},
+                onSearchQueryChange = {}, onCategoryFilterClick = {}, onExerciseClick = {},
+                onDeleteClick = {},
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding
             )
@@ -375,12 +379,53 @@ fun RoutinesScreenScreenshot() {
                     WorkoutRoutine(1, "Upper A"), WorkoutRoutine(2, "Lower A"),
                     WorkoutRoutine(3, "Upper B"), WorkoutRoutine(4, "Lower B"),
                 ),
-                searchTerms = emptyList<RoutineSearchTerm>(),
+                searchTerms = listOf(
+                    RoutineSearchTerm(1, "Bench Press"), RoutineSearchTerm(1, "Barbell Row"),
+                    RoutineSearchTerm(1, "Overhead Press"), RoutineSearchTerm(1, "Pull-up"),
+                    RoutineSearchTerm(2, "Back Squat"), RoutineSearchTerm(2, "Romanian Deadlift"),
+                    RoutineSearchTerm(2, "Calves"),
+                    RoutineSearchTerm(3, "Incline Dumbbell Press"), RoutineSearchTerm(3, "Chin-up"),
+                    RoutineSearchTerm(3, "Arms"),
+                ),
                 searchQuery = "",
                 onSearchQueryChange = {}, onRoutineClick = {}, onEditClick = {}, onDeleteClick = {},
+                onStartClick = {},
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = padding
             )
+        }
+    }
+}
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun RoutineDetailScreenScreenshot() {
+    fun slot(id: Int, scheme: String, exercise: Exercise? = null, name: String? = null, note: String? = null) =
+        RoutineSlot(id = id, routineId = 1, order = id, setScheme = scheme, fixedExerciseId = exercise?.id, name = name, note = note)
+    val state = WorkoutRoutineUiState(
+        routine = WorkoutRoutine(1, "Upper A"),
+        isLoading = false,
+        slotItems = listOf(
+            RoutineSlotItem(slot(1, "3x5", Exercise(1, "Bench Press"), note = "Pause the first rep"), Exercise(1, "Bench Press")),
+            RoutineSlotItem(slot(2, "3x8-12", Exercise(2, "Barbell Row")), Exercise(2, "Barbell Row")),
+            RoutineSlotItem(slot(3, "3x8-12", Exercise(3, "Overhead Press")), Exercise(3, "Overhead Press")),
+            RoutineSlotItem(slot(4, "3x6-10", Exercise(4, "Pull-up")), Exercise(4, "Pull-up")),
+            RoutineSlotItem(slot(5, "2x12-15", name = "Arms"), tags = listOf("Biceps", "Triceps")),
+        )
+    )
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = "Upper A", canNavigateBack = true) },
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = {},
+                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                    text = { Text(stringResource(R.string.start_workout)) }
+                )
+            }
+        ) { padding ->
+            WorkoutRoutineContent(uiState = state, contentPadding = padding, modifier = Modifier.fillMaxSize())
         }
     }
 }

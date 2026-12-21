@@ -18,6 +18,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.liftassistant.ui.components.SegmentGap
+import com.example.liftassistant.ui.components.segmentShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -86,7 +96,6 @@ fun ExerciseListScreen(
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val uiState by viewModel.uiState.collectAsState()
     val pendingDeletion by viewModel.pendingDeletion.collectAsState()
-    var expandedExerciseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
@@ -117,21 +126,13 @@ fun ExerciseListScreen(
             exerciseList = uiState.exerciseList,
             stats = uiState.stats,
             allCategories = uiState.allCategories,
-            expandedExerciseId = expandedExerciseId,
             selectedCategoryId = selectedCategoryId,
             searchQuery = searchQuery,
-            onSearchQueryChange = {
-                searchQuery = it
-                expandedExerciseId = null
-            },
+            onSearchQueryChange = { searchQuery = it },
             onCategoryFilterClick = { categoryId ->
                 selectedCategoryId = if (selectedCategoryId == categoryId) null else categoryId
-                expandedExerciseId = null
             },
-            onCardClick = { id ->
-                expandedExerciseId = if (expandedExerciseId == id) null else id
-            },
-            onEditClick = navigateToEditExercise,
+            onExerciseClick = navigateToEditExercise,
             onDeleteClick = { viewModel.requestDelete(it.exercise) },
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding
@@ -152,13 +153,11 @@ internal fun ExerciseListBody(
     exerciseList: List<ExerciseWithCategories>,
     allCategories: List<Category>,
     stats: Map<Int, ExerciseStats>,
-    expandedExerciseId: Int?,
     selectedCategoryId: Int?,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onCategoryFilterClick: (Int) -> Unit,
-    onCardClick: (Int) -> Unit,
-    onEditClick: (Int) -> Unit,
+    onExerciseClick: (Int) -> Unit,
     onDeleteClick: (ExerciseWithCategories) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp)
@@ -216,18 +215,23 @@ internal fun ExerciseListBody(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                modifier = Modifier.padding(horizontal = Spacing.small)
+                contentPadding = PaddingValues(
+                    start = Spacing.screenMargin,
+                    end = Spacing.screenMargin,
+                    top = Spacing.small,
+                    // Room to scroll the last row clear of the Add exercise button.
+                    bottom = contentPadding.calculateBottomPadding() + 88.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap)
             ) {
-                items(items = filteredExercises, key = { it.exercise.id }) { exerciseWithCategories ->
-                    ExerciseCard(
+                itemsIndexed(items = filteredExercises, key = { _, item -> item.exercise.id }) { index, exerciseWithCategories ->
+                    ExerciseRow(
                         exerciseWithCategories = exerciseWithCategories,
                         stats = stats[exerciseWithCategories.exercise.id],
-                        isExpanded = expandedExerciseId == exerciseWithCategories.exercise.id,
-                        onCardClick = { onCardClick(exerciseWithCategories.exercise.id) },
-                        onEditClick = { onEditClick(exerciseWithCategories.exercise.id) },
+                        onClick = { onExerciseClick(exerciseWithCategories.exercise.id) },
+                        onEditClick = { onExerciseClick(exerciseWithCategories.exercise.id) },
                         onDeleteClick = { onDeleteClick(exerciseWithCategories) },
-                        modifier = Modifier.padding(Spacing.small)
+                        shape = segmentShape(index, filteredExercises.size)
                     )
                 }
             }
@@ -235,165 +239,104 @@ internal fun ExerciseListBody(
     }
 }
 
+/**
+ * Name and tags, with the PR on the right so it reads at a glance (no expanding). Tap to open
+ * the exercise; Edit and Delete are in the menu.
+ */
 @Composable
-private fun ExerciseCard(
+private fun ExerciseRow(
     exerciseWithCategories: ExerciseWithCategories,
     stats: ExerciseStats?,
-    isExpanded: Boolean,
-    onCardClick: () -> Unit,
+    onClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onCardClick() }
-                    .padding(Spacing.medium),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = exerciseWithCategories.exercise.name,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    if (exerciseWithCategories.categories.isNotEmpty()) {
-                        Text(
-                            text = exerciseWithCategories.categories.joinToString(", ") { it.name },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = if (isExpanded)
-                        Icons.Default.KeyboardArrowUp
-                    else
-                        Icons.Default.KeyboardArrowDown,
-                    contentDescription = null
-                )
-            }
-
-            AnimatedVisibility(
-                visible = isExpanded,
-                enter = expandVertically(),
-                exit = shrinkVertically()
-            ) {
-                Column {
-                    HorizontalDivider()
-                    ExerciseDetails(
-                        exerciseWithCategories = exerciseWithCategories,
-                        stats = stats,
-                        onEditClick = onEditClick,
-                        onDeleteClick = onDeleteClick
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExerciseDetails(
-    exerciseWithCategories: ExerciseWithCategories,
-    stats: ExerciseStats?,
-    onEditClick: () -> Unit,
-    onDeleteClick: () -> Unit,
+    shape: Shape,
     modifier: Modifier = Modifier
 ) {
     val exercise = exerciseWithCategories.exercise
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(Spacing.medium),
-        verticalArrangement = Arrangement.spacedBy(Spacing.small)
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier.fillMaxWidth()
     ) {
-        ExerciseDetailRow(
-            label = stringResource(R.string.pr_weight),
-            value = formatWeight(stats?.prWeight, exercise.isBodyweight)
-        )
-        ExerciseDetailRow(
-            label = stringResource(R.string.latest_weight),
-            value = formatWeight(stats?.latestWeight, exercise.isBodyweight)
-        )
-        ExerciseDetailRow(
-            label = stringResource(R.string.bodyweight_exercise),
-            value = if (exercise.isBodyweight) stringResource(R.string.yes)
-            else stringResource(R.string.no)
-        )
-
-        if (exerciseWithCategories.categories.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.categories),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
-            ) {
-                exerciseWithCategories.categories.forEach { category ->
-                    SuggestionChip(
-                        onClick = {},
-                        label = { Text(category.name) }
+        Row(
+            modifier = Modifier
+                .clickable(onClick = onClick)
+                .padding(start = Spacing.medium, top = Spacing.medium, bottom = Spacing.medium),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = exercise.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                val details = listOfNotNull(
+                    exerciseWithCategories.categories.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name },
+                    stats?.latestWeight?.let { stringResource(R.string.exercise_latest, formatWeight(it, exercise.isBodyweight)) }
+                )
+                if (details.isNotEmpty()) {
+                    Text(
+                        text = details.joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            IconButton(onClick = onEditClick) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.edit_exercise)
-                )
+            stats?.prWeight?.let { pr ->
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = Spacing.small)) {
+                    Text(
+                        text = if (exercise.isBodyweight && pr == 0f) stringResource(R.string.bodyweight_short)
+                        else ExerciseCardRules.formatWeight(pr),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.exercise_pr_label),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            IconButton(onClick = onDeleteClick) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete_exercise)
-                )
-            }
+            RowOverflowMenu(onEditClick = onEditClick, onDeleteClick = onDeleteClick)
         }
     }
 }
 
 @Composable
-private fun ExerciseDetailRow(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium
-        )
+private fun RowOverflowMenu(onEditClick: () -> Unit, onDeleteClick: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = stringResource(R.string.more_options),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.edit_exercise)) },
+                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                onClick = { expanded = false; onEditClick() }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.delete_exercise)) },
+                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                onClick = { expanded = false; onDeleteClick() }
+            )
+        }
     }
 }
 
-/** A computed weight, or a dash when the exercise has no finished sets yet. */
+/** A weight for display: "185 lb", or "BW", "BW + 25 lb", "BW − 40 lb" on bodyweight exercises. */
 @Composable
-private fun formatWeight(weight: Float?, isBodyweight: Boolean): String = when {
-    weight == null -> stringResource(R.string.no_weight_yet)
-    isBodyweight -> formatBodyweightString(weight)
-    else -> stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(weight))
-}
+private fun formatWeight(weight: Float, isBodyweight: Boolean): String =
+    if (isBodyweight) formatBodyweightString(weight)
+    else stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(weight))
 
 @Composable
 private fun formatBodyweightString(weight: Float): String {
@@ -436,136 +379,3 @@ private fun DeleteConfirmationDialog(
         onDismiss = onDismiss
     )
 }
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseListEmptyPreview() {
-    LiftAssistantTheme {
-        ExerciseListBody(
-            exerciseList = emptyList(),
-            stats = emptyMap(),
-            allCategories = emptyList(),
-            expandedExerciseId = null,
-            selectedCategoryId = null,
-            searchQuery = "",
-            onSearchQueryChange = {},
-            onCategoryFilterClick = {},
-            onCardClick = {},
-            onEditClick = {},
-            onDeleteClick = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseListCollapsedPreview() {
-    LiftAssistantTheme {
-        ExerciseListBody(
-            exerciseList = listOf(
-                ExerciseWithCategories(
-                    exercise = Exercise(id = 1, name = "Bench Press"),
-                    categories = listOf(Category(id = 1, name = "Push"), Category(id = 5, name = "Chest"))
-                ),
-                ExerciseWithCategories(
-                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true),
-                    categories = listOf(Category(id = 2, name = "Pull"), Category(id = 6, name = "Biceps"))
-                )
-            ),
-            stats = previewStats,
-            allCategories = listOf(
-                Category(id = 1, name = "Push"),
-                Category(id = 2, name = "Pull"),
-                Category(id = 3, name = "Legs"),
-                Category(id = 4, name = "Core"),
-                Category(id = 5, name = "Chest"),
-                Category(id = 6, name = "Biceps")
-            ),
-            expandedExerciseId = null,
-            selectedCategoryId = null,
-            searchQuery = "",
-            onSearchQueryChange = {},
-            onCategoryFilterClick = {},
-            onCardClick = {},
-            onEditClick = {},
-            onDeleteClick = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseListExpandedPreview() {
-    LiftAssistantTheme {
-        ExerciseListBody(
-            exerciseList = listOf(
-                ExerciseWithCategories(
-                    exercise = Exercise(id = 1, name = "Bench Press"),
-                    categories = listOf(Category(id = 1, name = "Push"), Category(id = 5, name = "Chest"))
-                ),
-                ExerciseWithCategories(
-                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true),
-                    categories = listOf(Category(id = 2, name = "Pull"), Category(id = 6, name = "Biceps"))
-                )
-            ),
-            stats = previewStats,
-            allCategories = listOf(
-                Category(id = 1, name = "Push"),
-                Category(id = 2, name = "Pull"),
-                Category(id = 3, name = "Legs"),
-                Category(id = 4, name = "Core"),
-                Category(id = 5, name = "Chest"),
-                Category(id = 6, name = "Biceps")
-            ),
-            expandedExerciseId = 1,
-            selectedCategoryId = null,
-            searchQuery = "",
-            onSearchQueryChange = {},
-            onCategoryFilterClick = {},
-            onCardClick = {},
-            onEditClick = {},
-            onDeleteClick = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseListFilteredPreview() {
-    LiftAssistantTheme {
-        ExerciseListBody(
-            exerciseList = listOf(
-                ExerciseWithCategories(
-                    exercise = Exercise(id = 1, name = "Bench Press"),
-                    categories = listOf(Category(id = 1, name = "Push"), Category(id = 5, name = "Chest"))
-                ),
-                ExerciseWithCategories(
-                    exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true),
-                    categories = listOf(Category(id = 2, name = "Pull"), Category(id = 6, name = "Biceps"))
-                )
-            ),
-            stats = previewStats,
-            allCategories = listOf(
-                Category(id = 1, name = "Push"),
-                Category(id = 2, name = "Pull"),
-                Category(id = 3, name = "Legs"),
-                Category(id = 4, name = "Core"),
-                Category(id = 5, name = "Chest"),
-                Category(id = 6, name = "Biceps")
-            ),
-            expandedExerciseId = null,
-            selectedCategoryId = 1,
-            searchQuery = "",
-            onSearchQueryChange = {},
-            onCategoryFilterClick = {},
-            onCardClick = {},
-            onEditClick = {},
-            onDeleteClick = {}
-        )
-    }
-}
-
-private val previewStats = mapOf(
-    1 to ExerciseStats(exerciseId = 1, prWeight = 185f, latestWeight = 175f),
-    2 to ExerciseStats(exerciseId = 2, prWeight = 45f, latestWeight = 25f)
-)

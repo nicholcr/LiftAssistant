@@ -94,6 +94,10 @@ fun LiftAssistantNavHost(
     // whole screen and can't be left by tapping a tab by accident.
     val showBottomBar = currentRoute !in fullScreenRoutes
     val showBanner = homeUiState.inProgressWorkout != null && showBottomBar
+    // Starting from a routine is offered only when no workout is in progress (R-WO-2).
+    val startRoutine: ((Int) -> Unit)? = if (homeUiState.inProgressWorkout == null) {
+        { routineId -> navController.navigate("${PerformWorkoutDestination.route}?routineId=$routineId") }
+    } else null
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -213,6 +217,7 @@ fun LiftAssistantNavHost(
             ) {
                 composable(route = WorkoutRoutineListDestination.route) {
                     WorkoutRoutineListScreen(
+                        onStartRoutine = startRoutine,
                         navigateToAddWorkoutRoutine = {
                             navController.navigate(AddWorkoutRoutineDestination.route)
                         },
@@ -236,6 +241,7 @@ fun LiftAssistantNavHost(
                     })
                 ) {
                     WorkoutRoutineScreen(
+                        onStartRoutine = startRoutine,
                         navigateToEditWorkoutRoutine = { routineId ->
                             navController.navigate(
                                 "${EditWorkoutRoutineDestination.route}/$routineId"

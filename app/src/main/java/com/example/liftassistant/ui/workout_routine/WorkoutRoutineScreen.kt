@@ -11,7 +11,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.font.FontStyle
+import com.example.liftassistant.data.SetScheme
+import com.example.liftassistant.ui.components.SegmentGap
+import com.example.liftassistant.ui.components.segmentShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Card
@@ -60,6 +77,8 @@ fun WorkoutRoutineScreen(
     navigateToEditWorkoutRoutine: (Int) -> Unit,
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Starts a workout from this routine; null while another workout is in progress. */
+    onStartRoutine: ((Int) -> Unit)? = null,
     viewModel: WorkoutRoutineViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -89,6 +108,16 @@ fun WorkoutRoutineScreen(
                     }
                 }
             )
+        },
+        floatingActionButton = {
+            val routine = uiState.routine
+            if (onStartRoutine != null && routine != null && uiState.slotItems.isNotEmpty()) {
+                ExtendedFloatingActionButton(
+                    onClick = { onStartRoutine(routine.id) },
+                    icon = { Icon(Icons.Default.PlayArrow, contentDescription = null) },
+                    text = { Text(stringResource(R.string.start_workout)) }
+                )
+            }
         }
     ) { innerPadding ->
         if (uiState.isLoading) {
@@ -111,7 +140,7 @@ fun WorkoutRoutineScreen(
 }
 
 @Composable
-private fun WorkoutRoutineContent(
+internal fun WorkoutRoutineContent(
     uiState: WorkoutRoutineUiState,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier
@@ -128,157 +157,123 @@ private fun WorkoutRoutineContent(
             )
         }
     } else {
+        val layoutDirection = LocalLayoutDirection.current
+        val setCount = remember(uiState.slotItems) {
+            uiState.slotItems.sumOf { SetScheme.parse(it.slot.setScheme).size }
+        }
         LazyColumn(
-            contentPadding = contentPadding,
-            verticalArrangement = Arrangement.spacedBy(
-                Spacing.small
+            contentPadding = PaddingValues(
+                start = contentPadding.calculateStartPadding(layoutDirection) + Spacing.screenMargin,
+                end = contentPadding.calculateEndPadding(layoutDirection) + Spacing.screenMargin,
+                top = contentPadding.calculateTopPadding(),
+                bottom = contentPadding.calculateBottomPadding() + 88.dp
             ),
-            modifier = modifier.padding(
-                horizontal = Spacing.small
-            )
+            verticalArrangement = Arrangement.spacedBy(SegmentGap),
+            modifier = modifier
         ) {
-            items(
+            item(key = "summary") {
+                Text(
+                    text = pluralStringResource(R.plurals.routine_exercise_count, uiState.slotItems.size, uiState.slotItems.size) +
+                        " · " + pluralStringResource(R.plurals.routine_set_count, setCount, setCount),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = Spacing.extraSmall, top = Spacing.small, bottom = Spacing.medium)
+                )
+            }
+            itemsIndexed(
                 items = uiState.slotItems,
-                key = { it.slot.id }
-            ) { slotItem ->
-                RoutineSlotCard(slotItem = slotItem)
+                key = { _, item -> item.slot.id }
+            ) { index, slotItem ->
+                RoutineSlotRow(
+                    number = index + 1,
+                    slotItem = slotItem,
+                    shape = segmentShape(index, uiState.slotItems.size)
+                )
             }
         }
     }
 }
 
+/** Number, exercise (or the flexible slot's name and tags), set scheme and note. */
 @Composable
-private fun RoutineSlotCard(
+private fun RoutineSlotRow(
+    number: Int,
     slotItem: RoutineSlotItem,
+    shape: Shape,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    val isFlexible = slotItem.fixedExercise == null
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(
+        Row(
             modifier = Modifier.padding(Spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.small)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(
+                        if (isFlexible) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.primaryContainer,
+                        CircleShape
+                    )
+            ) {
+                if (isFlexible) {
+                    Icon(
+                        imageVector = Icons.Default.Shuffle,
+                        contentDescription = stringResource(R.string.flexible_slot),
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else {
+                    Text(
+                        text = "$number",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = Spacing.medium)
             ) {
                 Text(
-                    text = if (slotItem.fixedExercise != null)
-                        slotItem.fixedExercise.name
-                    else
-                        slotItem.slot.name
-                            ?: stringResource(R.string.flexible_slot),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
+                    text = slotItem.fixedExercise?.name
+                        ?: slotItem.slot.name
+                        ?: stringResource(R.string.flexible_slot),
+                    style = MaterialTheme.typography.titleMedium
                 )
-                Text(
-                    text = slotItem.slot.setScheme,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (slotItem.fixedExercise == null) {
-                Text(
-                    text = if (slotItem.tags.isEmpty()) {
-                        stringResource(R.string.flexible_slot_label)
-                    } else {
-                        stringResource(R.string.flexible_slot_tags, slotItem.tags.joinToString(", "))
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            slotItem.slot.note?.let { note ->
-                HorizontalDivider()
-                Text(
-                    text = note,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun WorkoutRoutineContentPreview() {
-    LiftAssistantTheme {
-        WorkoutRoutineContent(
-            uiState = WorkoutRoutineUiState(
-                routine = WorkoutRoutine(id = 1, name = "Upper A"),
-                slotItems = listOf(
-                    RoutineSlotItem(
-                        slot = RoutineSlot(
-                            id = 1,
-                            routineId = 1,
-                            order = 0,
-                            setScheme = "2x5, 1x5+",
-                            fixedExerciseId = 1
-                        ),
-                        fixedExercise = Exercise(
-                            id = 1,
-                            name = "Bench Press"
-                        )
-                    ),
-                    RoutineSlotItem(
-                        slot = RoutineSlot(
-                            id = 2,
-                            routineId = 1,
-                            order = 1,
-                            setScheme = "2x5, 1x5+",
-                            fixedExerciseId = 2
-                        ),
-                        fixedExercise = Exercise(
-                            id = 2,
-                            name = "Barbell Row"
-                        )
-                    ),
-                    RoutineSlotItem(
-                        slot = RoutineSlot(
-                            id = 3,
-                            routineId = 1,
-                            order = 2,
-                            setScheme = "3x8-12",
-                            name = "Push accessory",
-                            note = "Prioritize push before pull"
-                        ),
-                        fixedExercise = null,
-                        tags = listOf("Push", "Chest", "Triceps")
-                    ),
-                    RoutineSlotItem(
-                        slot = RoutineSlot(
-                            id = 4,
-                            routineId = 1,
-                            order = 3,
-                            setScheme = "3x8-12",
-                            name = "Pull accessory"
-                        ),
-                        fixedExercise = null,
-                        tags = listOf("Pull")
+                if (isFlexible) {
+                    Text(
+                        text = if (slotItem.tags.isEmpty()) {
+                            stringResource(R.string.flexible_slot_label)
+                        } else {
+                            stringResource(R.string.flexible_slot_tags, slotItem.tags.joinToString(", "))
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                ),
-                isLoading = false
-            ),
-            contentPadding = PaddingValues(0.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun WorkoutRoutineContentEmptyPreview() {
-    LiftAssistantTheme {
-        WorkoutRoutineContent(
-            uiState = WorkoutRoutineUiState(
-                routine = WorkoutRoutine(id = 1, name = "Upper A"),
-                slotItems = emptyList(),
-                isLoading = false
-            ),
-            contentPadding = PaddingValues(0.dp)
-        )
+                }
+                slotItem.slot.note?.let { note ->
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontStyle = FontStyle.Italic,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Text(
+                text = slotItem.slot.setScheme,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = Spacing.small)
+            )
+        }
     }
 }
