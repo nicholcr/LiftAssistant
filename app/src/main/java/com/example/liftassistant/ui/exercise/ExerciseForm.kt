@@ -21,7 +21,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -55,12 +61,15 @@ import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 import kotlinx.coroutines.launch
 
+/**
+ * The exercise's name, whether it is bodyweight, its tags, and (when editing) PR and latest
+ * weight overrides. Saving is in the screen's top bar.
+ */
 @Composable
 fun ExerciseForm(
     formState: ExerciseFormState,
     availableCategories: List<Category>,
     onFormStateChange: (ExerciseFormState) -> Unit,
-    onSaveClick: () -> Unit,
     onAddCategory: suspend (String) -> Unit,
     onDeleteCategory: suspend (Category, Int?) -> DeleteCategory.Result,
     onRenameCategory: suspend (Category, String) -> Unit,
@@ -73,8 +82,8 @@ fun ExerciseForm(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(Spacing.medium),
-        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
+            .padding(horizontal = Spacing.screenMargin, vertical = Spacing.small),
+        verticalArrangement = Arrangement.spacedBy(Spacing.large)
     ) {
         OutlinedTextField(
             value = formState.name,
@@ -89,69 +98,29 @@ fun ExerciseForm(
             }
         )
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(
+        FormSection {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.bodyweight_exercise)) },
+                supportingContent = { Text(stringResource(R.string.bodyweight_exercise_description)) },
+                trailingContent = { Switch(checked = formState.isBodyweight, onCheckedChange = null) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.toggleable(
                     value = formState.isBodyweight,
-                    role = Role.Checkbox,
+                    role = Role.Switch,
                     onValueChange = { onFormStateChange(formState.copy(isBodyweight = it)) }
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = stringResource(R.string.bodyweight_exercise),
-                style = MaterialTheme.typography.bodyLarge
-            )
-            Checkbox(
-                checked = formState.isBodyweight,
-                onCheckedChange = null
+                )
             )
         }
 
-        if (formState.canOverrideStats) {
-            Text(
-                text = stringResource(R.string.stats_override_title),
-                style = MaterialTheme.typography.titleSmall
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
-                OutlinedTextField(
-                    value = formState.prText,
-                    onValueChange = { onFormStateChange(formState.copy(prText = it)) },
-                    label = { Text(stringResource(R.string.pr_field)) },
-                    singleLine = true,
-                    isError = formState.prText.isNotBlank() && formState.prText.toFloatOrNull() == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = formState.latestText,
-                    onValueChange = { onFormStateChange(formState.copy(latestText = it)) },
-                    label = { Text(stringResource(R.string.latest_field)) },
-                    singleLine = true,
-                    isError = formState.latestText.isNotBlank() && formState.latestText.toFloatOrNull() == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(1f)
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SectionTitle(stringResource(R.string.categories), Modifier.weight(1f))
+                TextButton(onClick = { showCategoryManager = true }) {
+                    Text(stringResource(R.string.manage_categories))
+                }
             }
-            Text(
-                text = stringResource(R.string.stats_override_help),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (availableCategories.isNotEmpty()) {
-            Text(
-                text = stringResource(R.string.categories),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(
-                    Spacing.small
-                )
+                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
             ) {
                 availableCategories.forEach { category ->
                     val isSelected = formState.selectedCategories.any { it.id == category.id }
@@ -167,25 +136,53 @@ fun ExerciseForm(
                                 formState.copy(selectedCategories = updatedCategories)
                             )
                         },
+                        leadingIcon = if (isSelected) {
+                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                        } else null,
                         label = { Text(category.name) }
                     )
                 }
             }
         }
 
-        TextButton(
-            onClick = { showCategoryManager = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.manage_categories))
-        }
-
-        Button(
-            onClick = onSaveClick,
-            enabled = formState.isValid,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.save))
+        if (formState.canOverrideStats) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                SectionTitle(stringResource(R.string.stats_override_title))
+                FormSection {
+                    Column(
+                        modifier = Modifier.padding(Spacing.medium),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.small)
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
+                            OutlinedTextField(
+                                value = formState.prText,
+                                onValueChange = { onFormStateChange(formState.copy(prText = it)) },
+                                label = { Text(stringResource(R.string.pr_field)) },
+                                singleLine = true,
+                                isError = formState.prText.isNotBlank() && formState.prText.toFloatOrNull() == null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                textStyle = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = formState.latestText,
+                                onValueChange = { onFormStateChange(formState.copy(latestText = it)) },
+                                label = { Text(stringResource(R.string.latest_field)) },
+                                singleLine = true,
+                                isError = formState.latestText.isNotBlank() && formState.latestText.toFloatOrNull() == null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                textStyle = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.stats_override_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -199,6 +196,28 @@ fun ExerciseForm(
             onDismiss = { showCategoryManager = false }
         )
     }
+}
+
+/** A titled group on a form, in the primary color like the app's other section headers. */
+@Composable
+internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = Spacing.extraSmall)
+    )
+}
+
+/** A rounded tonal panel that groups related form controls. */
+@Composable
+internal fun FormSection(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier.fillMaxWidth(),
+        content = content
+    )
 }
 
 @Composable
@@ -448,58 +467,4 @@ private fun DeleteCategoryDialog(
         onConfirm = onConfirm,
         onDismiss = onDismiss
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseFormEmptyPreview() {
-    LiftAssistantTheme {
-        ExerciseForm(
-            formState = ExerciseFormState(),
-            availableCategories = listOf(
-                Category(id = 1, name = "Push"),
-                Category(id = 2, name = "Pull"),
-                Category(id = 3, name = "Legs"),
-                Category(id = 4, name = "Core")
-            ),
-            onFormStateChange = {},
-            onSaveClick = {},
-            onAddCategory = {},
-            onDeleteCategory = { _, _ -> DeleteCategory.Result.Deleted },
-            onRenameCategory = { _, _ -> },
-            onGetExerciseCount = { 0 }
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun ExerciseFormFilledPreview() {
-    LiftAssistantTheme {
-        ExerciseForm(
-            formState = ExerciseFormState(
-                name = "Pull-up",
-                isBodyweight = true,
-                selectedCategories = listOf(
-                    Category(id = 2, name = "Pull"),
-                    Category(id = 5, name = "Biceps")
-                ),
-                isValid = true
-            ),
-            availableCategories = listOf(
-                Category(id = 1, name = "Push"),
-                Category(id = 2, name = "Pull"),
-                Category(id = 3, name = "Legs"),
-                Category(id = 4, name = "Core"),
-                Category(id = 5, name = "Biceps"),
-                Category(id = 6, name = "Triceps")
-            ),
-            onFormStateChange = {},
-            onSaveClick = {},
-            onAddCategory = {},
-            onDeleteCategory = { _, _ -> DeleteCategory.Result.Deleted },
-            onRenameCategory = { _, _ -> },
-            onGetExerciseCount = { 0 }
-        )
-    }
 }

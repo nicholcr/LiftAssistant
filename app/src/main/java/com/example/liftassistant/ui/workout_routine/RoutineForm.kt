@@ -9,6 +9,29 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.liftassistant.ui.components.SegmentGap
+import com.example.liftassistant.ui.components.segmentShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -57,6 +80,11 @@ import com.example.liftassistant.ui.theme.LiftAssistantTheme
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/**
+ * The routine's name and its exercises. Each exercise is a collapsed row (number, name, scheme)
+ * so the routine reads as a list and is easy to reorder; tapping one opens its settings. Saving
+ * is in the screen's top bar.
+ */
 @Composable
 fun RoutineForm(
     formState: RoutineFormState,
@@ -66,37 +94,42 @@ fun RoutineForm(
     onSlotUpdate: (Int, RoutineSlotFormState) -> Unit,
     onSlotRemove: (Int) -> Unit,
     onSlotReorder: (Int, Int) -> Unit,
-    onSaveClick: () -> Unit,
     contentPadding: PaddingValues,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initiallyExpandedOrder: Int? = null
 ) {
     val lazyListState = rememberLazyListState()
     val reorderableLazyListState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
         onMove = { from, to -> onSlotReorder(from.index - 1, to.index - 1) }
     )
+    var expandedOrder by rememberSaveable { mutableStateOf(initiallyExpandedOrder) }
 
-    // Bring a newly added exercise into view; the first item is the name field.
+    // Open a newly added exercise and bring it into view; the first item is the name field.
     var previousSlotCount by remember { mutableIntStateOf(formState.slots.size) }
     LaunchedEffect(formState.slots.size) {
-        if (formState.slots.size > previousSlotCount && previousSlotCount > 0) {
+        if (formState.slots.size > previousSlotCount) {
+            expandedOrder = formState.slots.last().order
             lazyListState.animateScrollToItem(formState.slots.size)
         }
         previousSlotCount = formState.slots.size
     }
 
+    val layoutDirection = LocalLayoutDirection.current
     LazyColumn(
         state = lazyListState,
-        contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(Spacing.small),
-        modifier = modifier.padding(horizontal = Spacing.small)
+        contentPadding = PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection) + Spacing.screenMargin,
+            end = contentPadding.calculateEndPadding(layoutDirection) + Spacing.screenMargin,
+            top = contentPadding.calculateTopPadding(),
+            // Room to scroll the last exercise clear of the Add exercise button.
+            bottom = contentPadding.calculateBottomPadding() + 88.dp
+        ),
+        verticalArrangement = Arrangement.spacedBy(SegmentGap),
+        modifier = modifier
     ) {
         item {
-            Column(
-                modifier = Modifier.padding(
-                    vertical = Spacing.small
-                )
-            ) {
+            Column(modifier = Modifier.padding(top = Spacing.small, bottom = Spacing.medium)) {
                 OutlinedTextField(
                     value = formState.name,
                     onValueChange = onNameChange,
@@ -105,18 +138,20 @@ fun RoutineForm(
                     singleLine = true,
                     isError = formState.name.isBlank() && formState.name != ""
                 )
-                Spacer(modifier = Modifier.height(Spacing.small))
+                Spacer(modifier = Modifier.height(Spacing.large))
                 Text(
                     text = stringResource(R.string.routine_slots_label),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = Spacing.extraSmall)
                 )
                 if (formState.slots.isEmpty()) {
                     Spacer(modifier = Modifier.height(Spacing.small))
                     Text(
                         text = stringResource(R.string.empty_routine_form),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = Spacing.extraSmall)
                     )
                 }
             }
@@ -131,156 +166,212 @@ fun RoutineForm(
                 key = slot.order
             ) { isDragging ->
                 RoutineSlotCard(
+                    number = index + 1,
                     slot = slot,
                     availableExercises = availableExercises,
                     availableTags = availableTags,
+                    isExpanded = expandedOrder == slot.order,
                     isDragging = isDragging,
+                    onToggleExpanded = {
+                        expandedOrder = if (expandedOrder == slot.order) null else slot.order
+                    },
                     onSlotUpdate = { updatedSlot -> onSlotUpdate(index, updatedSlot) },
                     onSlotRemove = { onSlotRemove(index) },
                     dragHandle = {
                         DragHandle(
                             modifier = Modifier.draggableHandle()
                         )
-                    }
+                    },
+                    shape = segmentShape(index, formState.slots.size)
                 )
             }
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(Spacing.small))
-            Button(
-                onClick = onSaveClick,
-                enabled = formState.isValid,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.save))
-            }
-            // Room to scroll the Save button clear of the Add exercise button.
-            Spacer(modifier = Modifier.height(80.dp))
         }
     }
 }
 
 @Composable
 fun RoutineSlotCard(
+    number: Int,
     slot: RoutineSlotFormState,
     availableExercises: List<ExerciseWithCategories>,
     availableTags: List<Category>,
+    isExpanded: Boolean,
     isDragging: Boolean,
+    onToggleExpanded: () -> Unit,
     onSlotUpdate: (RoutineSlotFormState) -> Unit,
     onSlotRemove: () -> Unit,
     dragHandle: @Composable () -> Unit,
+    shape: Shape,
     modifier: Modifier = Modifier
 ) {
     var showExercisePicker by remember { mutableStateOf(false) }
+    val isFlexible = slot.slotType == SlotType.Flexible
+    val title = when {
+        isFlexible -> slot.name.ifBlank { stringResource(R.string.flexible_slot) }
+        else -> slot.fixedExercise?.name ?: stringResource(R.string.select_exercise)
+    }
 
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isDragging) 8.dp else 2.dp
-        )
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = if (isDragging) 8.dp else 0.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier.padding(Spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.small)
-        ) {
+        Column {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        onClickLabel = stringResource(if (isExpanded) R.string.collapse else R.string.expand),
+                        onClick = onToggleExpanded
+                    )
+                    .padding(vertical = Spacing.small),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                when (slot.slotType) {
-                    SlotType.Fixed -> Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(onClickLabel = stringResource(R.string.change_exercise)) {
-                                showExercisePicker = true
-                            }
-                    ) {
-                        Text(
-                            text = slot.fixedExercise?.name ?: stringResource(R.string.select_exercise),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (slot.fixedExercise == null) MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f, fill = false)
+                Box(Modifier.size(Spacing.minTouchTarget), contentAlignment = Alignment.Center) { dragHandle() }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(
+                            if (isFlexible) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.primaryContainer,
+                            CircleShape
                         )
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.change_exercise),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(start = Spacing.small)
-                                .size(18.dp)
-                        )
-                    }
-                    SlotType.Flexible -> Text(
-                        text = stringResource(R.string.flexible_slot),
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                dragHandle()
-                IconButton(onClick = onSlotRemove) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.remove_slot)
-                    )
-                }
-            }
-
-            if (slot.slotType == SlotType.Flexible) {
-                OutlinedTextField(
-                    value = slot.name,
-                    onValueChange = { onSlotUpdate(slot.copy(name = it)) },
-                    label = { Text(stringResource(R.string.slot_name)) },
-                    placeholder = { Text(stringResource(R.string.slot_name_placeholder)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    isError = slot.name.isBlank() && slot.name != ""
-                )
-                Text(
-                    text = stringResource(R.string.slot_tags_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (slot.tags.isEmpty()) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.small)
                 ) {
-                    availableTags.forEach { tag ->
-                        val isSelected = slot.tags.any { it.id == tag.id }
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                val tags = if (isSelected) slot.tags.filter { it.id != tag.id }
-                                else slot.tags + tag
-                                onSlotUpdate(slot.copy(tags = tags))
-                            },
-                            label = { Text(tag.name) }
+                    if (isFlexible) {
+                        Icon(
+                            imageVector = Icons.Default.Shuffle,
+                            contentDescription = stringResource(R.string.flexible_slot),
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "$number",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = Spacing.medium)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (!isFlexible && slot.fixedExercise == null) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val details = listOfNotNull(
+                        slot.setScheme.takeIf { it.isNotBlank() },
+                        slot.tags.takeIf { isFlexible && it.isNotEmpty() }?.joinToString(", ") { it.name },
+                        slot.note.takeIf { !isExpanded && it.isNotBlank() }
+                    )
+                    if (details.isNotEmpty()) {
+                        Text(
+                            text = details.joinToString(" · "),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = Spacing.medium)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = isExpanded,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier.padding(start = Spacing.medium, end = Spacing.medium, bottom = Spacing.small),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.small)
+                ) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    if (isFlexible) {
+                        OutlinedTextField(
+                            value = slot.name,
+                            onValueChange = { onSlotUpdate(slot.copy(name = it)) },
+                            label = { Text(stringResource(R.string.slot_name)) },
+                            placeholder = { Text(stringResource(R.string.slot_name_placeholder)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            isError = slot.name.isBlank() && slot.name != ""
+                        )
+                        Text(
+                            text = stringResource(R.string.slot_tags_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (slot.tags.isEmpty()) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+                        ) {
+                            availableTags.forEach { tag ->
+                                val isSelected = slot.tags.any { it.id == tag.id }
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        val tags = if (isSelected) slot.tags.filter { it.id != tag.id }
+                                        else slot.tags + tag
+                                        onSlotUpdate(slot.copy(tags = tags))
+                                    },
+                                    label = { Text(tag.name) }
+                                )
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { showExercisePicker = true },
+                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding
+                        ) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                            Text(
+                                text = stringResource(R.string.change_exercise),
+                                modifier = Modifier.padding(start = Spacing.small)
+                            )
+                        }
+                    }
+
+                    SetSchemeEditor(
+                        scheme = slot.setScheme,
+                        onSchemeChange = { onSlotUpdate(slot.copy(setScheme = it)) }
+                    )
+
+                    OutlinedTextField(
+                        value = slot.note,
+                        onValueChange = { onSlotUpdate(slot.copy(note = it)) },
+                        label = { Text(stringResource(R.string.slot_note)) },
+                        placeholder = { Text(stringResource(R.string.slot_note_placeholder)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 1,
+                        maxLines = 3
+                    )
+                    TextButton(
+                        onClick = onSlotRemove,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                        Text(
+                            text = stringResource(R.string.remove_slot),
+                            modifier = Modifier.padding(start = Spacing.small)
                         )
                     }
                 }
             }
-
-            Text(
-                text = stringResource(R.string.sets_and_reps),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            SetSchemeEditor(
-                scheme = slot.setScheme,
-                onSchemeChange = { onSlotUpdate(slot.copy(setScheme = it)) }
-            )
-
-            OutlinedTextField(
-                value = slot.note,
-                onValueChange = { onSlotUpdate(slot.copy(note = it)) },
-                label = { Text(stringResource(R.string.slot_note)) },
-                placeholder = { Text(stringResource(R.string.slot_note_placeholder)) },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 1,
-                maxLines = 3
-            )
         }
     }
 
@@ -335,60 +426,4 @@ fun RoutineExercisePickerDialog(
             }
         }
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun RoutineFormEmptyPreview() {
-    LiftAssistantTheme {
-        RoutineForm(
-            formState = RoutineFormState(),
-            availableExercises = emptyList(),
-            availableTags = listOf(Category(id = 1, name = "Push"), Category(id = 2, name = "Chest"), Category(id = 3, name = "Pull")),
-            onNameChange = {},
-            onSlotUpdate = { _, _ -> },
-            onSlotRemove = {},
-            onSlotReorder = { _, _ -> },
-            onSaveClick = {},
-            contentPadding = PaddingValues(0.dp)
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun RoutineFormWithSlotsPreview() {
-    LiftAssistantTheme {
-        RoutineForm(
-            formState = RoutineFormState(
-                name = "Upper A",
-                slots = listOf(
-                    RoutineSlotFormState(
-                        order = 0,
-                        setScheme = "2x5, 1x5+",
-                        slotType = SlotType.Fixed,
-                        fixedExercise = Exercise(id = 1, name = "Bench Press"),
-                        isValid = true
-                    ),
-                    RoutineSlotFormState(
-                        order = 1,
-                        setScheme = "3x8-12",
-                        slotType = SlotType.Flexible,
-                        name = "Push accessory",
-                        tags = listOf(Category(id = 1, name = "Push"), Category(id = 2, name = "Chest")),
-                        isValid = true
-                    )
-                ),
-                isValid = true
-            ),
-            availableExercises = emptyList(),
-            availableTags = listOf(Category(id = 1, name = "Push"), Category(id = 2, name = "Chest"), Category(id = 3, name = "Pull")),
-            onNameChange = {},
-            onSlotUpdate = { _, _ -> },
-            onSlotRemove = {},
-            onSlotReorder = { _, _ -> },
-            onSaveClick = {},
-            contentPadding = PaddingValues(0.dp)
-        )
-    }
 }

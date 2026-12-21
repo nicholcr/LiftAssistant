@@ -17,6 +17,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,8 +59,21 @@ fun SetSchemeEditor(
         update(groups.toMutableList().also { it[index] = group })
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        var firstSet = 1
         groups.forEachIndexed { index, group ->
-            if (index > 0) HorizontalDivider()
+            if (index > 0) HorizontalDivider(modifier = Modifier.padding(vertical = Spacing.small))
+            // With more than one group, name the sets each covers ("Sets 1–2", "Set 3") so it is
+            // clear that range and AMRAP apply to those sets only.
+            if (groups.size > 1) {
+                val lastSet = firstSet + group.sets - 1
+                Text(
+                    text = if (group.sets == 1) stringResource(R.string.set_group_single, firstSet)
+                    else stringResource(R.string.set_group_range, firstSet, lastSet),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            firstSet += group.sets
             SetGroupRow(
                 group = group,
                 canRemove = groups.size > 1,
@@ -76,6 +92,10 @@ fun SetSchemeEditor(
     }
 }
 
+/**
+ * One group as labelled rows (Sets, Reps, and "Up to" when it has a rep range) so every
+ * stepper button can be a full 48dp target, then the Range and AMRAP toggles.
+ */
 @Composable
 private fun SetGroupRow(
     group: SetGroup,
@@ -83,15 +103,18 @@ private fun SetGroupRow(
     onChange: (SetGroup) -> Unit,
     onRemove: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            StepperLabel(stringResource(R.string.sets_label))
             Stepper(
                 label = stringResource(R.string.sets_label),
                 value = group.sets,
                 range = 1..MAX_SETS,
                 onValueChange = { onChange(group.copy(sets = it)) }
             )
-            Text("×", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StepperLabel(stringResource(R.string.reps_label))
             // With a range, the lower bound stays below the top so the range never collapses.
             Stepper(
                 label = stringResource(R.string.reps_label),
@@ -101,16 +124,17 @@ private fun SetGroupRow(
                     onChange(group.copy(reps = reps, repsMax = if (group.hasRange) group.repsMax else reps))
                 }
             )
-            if (group.hasRange) {
-                Text("–", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+        }
+        if (group.hasRange) {
+            // On its own row so all three steppers fit a 360dp-wide phone at 48dp per button.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StepperLabel(stringResource(R.string.reps_max_label))
                 Stepper(
                     label = stringResource(R.string.reps_max_label),
                     value = group.repsMax,
                     range = (group.reps + 1)..MAX_REPS,
                     onValueChange = { onChange(group.copy(repsMax = it)) }
                 )
-            } else {
-                Spacer(Modifier.weight(1f))
             }
         }
         Row(
@@ -142,7 +166,17 @@ private fun SetGroupRow(
     }
 }
 
-/** A number with − and + buttons, clamped to [range], with a small label above. */
+@Composable
+private fun StepperLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.width(56.dp)
+    )
+}
+
+/** A number between − and + buttons (48dp each), clamped to [range]. */
 @Composable
 private fun Stepper(
     label: String,
@@ -150,34 +184,26 @@ private fun Stepper(
     range: IntRange,
     onValueChange: (Int) -> Unit
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalIconButton(
+            onClick = { onValueChange((value - 1).coerceIn(range)) },
+            enabled = value > range.first,
+            modifier = Modifier.size(Spacing.minTouchTarget)
+        ) {
+            Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.decrease, label))
+        }
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = value.toString(),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.widthIn(min = 40.dp)
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = { onValueChange((value - 1).coerceIn(range)) },
-                enabled = value > range.first,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.decrease, label))
-            }
-            Text(
-                text = value.toString(),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 28.dp)
-            )
-            IconButton(
-                onClick = { onValueChange((value + 1).coerceIn(range)) },
-                enabled = value < range.last,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.increase, label))
-            }
+        FilledTonalIconButton(
+            onClick = { onValueChange((value + 1).coerceIn(range)) },
+            enabled = value < range.last,
+            modifier = Modifier.size(Spacing.minTouchTarget)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.increase, label))
         }
     }
 }
