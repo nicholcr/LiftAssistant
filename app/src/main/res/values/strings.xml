@@ -277,6 +277,11 @@
     <string name="progress_empty_message">Finish a workout and your weekly totals, streaks and calendar will show up here.</string>
     <string name="progress_this_week">This week</string>
     <string name="progress_this_month">This month</string>
+    <string name="progress_all_time">All time</string>
+    <string name="progress_range_compared">%1$s, compared with %2$s</string>
+    <string name="progress_since">Since %s</string>
+    <string name="progress_avg_per_week">%s a week</string>
+    <string name="progress_avg_per_workout">Avg %s a workout</string>
     <string name="progress_last_week">Last week</string>
     <string name="progress_last_month">Last month</string>
     <string name="progress_workouts">Workouts</string>

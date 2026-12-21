@@ -63,6 +63,38 @@ class DashboardTest {
         assertEquals(1, month.previous.workouts)
     }
 
+    private fun day(year: Int, month: Int, day: Int) = ExerciseChart.epochDay(Date(at(year, month, day)), utc)
+
+    @Test
+    fun weekRangesRunMondayToSunday() {
+        val week = Dashboard.compare(emptyList(), Period.WEEK, now, utc)
+        assertEquals(DayRange(day(2026, Calendar.DECEMBER, 21), day(2026, Calendar.DECEMBER, 27)), week.currentRange)
+        assertEquals(DayRange(day(2026, Calendar.DECEMBER, 14), day(2026, Calendar.DECEMBER, 20)), week.previousRange)
+    }
+
+    @Test
+    fun monthRangesRunFirstToLastDay() {
+        val march = at(2028, Calendar.MARCH, 10)
+        val month = Dashboard.compare(emptyList(), Period.MONTH, march, utc)
+        assertEquals(DayRange(day(2028, Calendar.MARCH, 1), day(2028, Calendar.MARCH, 31)), month.currentRange)
+        // 2028 is a leap year.
+        assertEquals(DayRange(day(2028, Calendar.FEBRUARY, 1), day(2028, Calendar.FEBRUARY, 29)), month.previousRange)
+    }
+
+    @Test
+    fun allTimeAddsUpEveryWorkoutSinceTheFirst() {
+        val workouts = listOf(
+            workout(at(2026, Calendar.DECEMBER, 21), sets = 15, volume = 6000.0),
+            workout(at(2026, Calendar.DECEMBER, 1), sets = 10, volume = 4000.0),
+        )
+        val all = Dashboard.compare(workouts, Period.ALL_TIME, now, utc)
+        assertEquals(PeriodTotals(2, 120 * 60_000L, 25, 10000.0), all.current)
+        assertEquals(DayRange(day(2026, Calendar.DECEMBER, 1), day(2026, Calendar.DECEMBER, 21)), all.currentRange)
+        assertEquals(null, all.previousRange)
+        // Mon Nov 30 week through the week of Mon Dec 21.
+        assertEquals(4L, all.weeks)
+    }
+
     @Test
     fun weeklyCountsIncludeEmptyWeeksOldestFirst() {
         val workouts = listOf(
