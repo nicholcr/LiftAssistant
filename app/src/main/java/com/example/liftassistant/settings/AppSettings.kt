@@ -33,6 +33,8 @@ enum class ColorSchemeChoice {
 data class Settings(
     /** Start the rest timer, with the last duration, when a set is marked complete. */
     val autoStartRestTimer: Boolean = true,
+    /** Notify when a workout is still open after the app has been in the background a while. */
+    val remindOpenWorkout: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colorScheme: ColorSchemeChoice = ColorSchemeChoice.BRAND
 )
@@ -54,6 +56,7 @@ class AppSettings(private val prefs: SharedPreferences) {
         val defaults = Settings()
         return Settings(
             autoStartRestTimer = prefs.getBoolean(KEY_AUTO_START_REST, defaults.autoStartRestTimer),
+            remindOpenWorkout = prefs.getBoolean(KEY_REMIND_OPEN_WORKOUT, defaults.remindOpenWorkout),
             themeMode = enumOrDefault(prefs.getString(KEY_THEME_MODE, null), defaults.themeMode),
             colorScheme = enumOrDefault(prefs.getString(KEY_COLOR_SCHEME, null), defaults.colorScheme)
         )
@@ -62,6 +65,11 @@ class AppSettings(private val prefs: SharedPreferences) {
     fun setAutoStartRestTimer(enabled: Boolean) {
         _settings.value = _settings.value.copy(autoStartRestTimer = enabled)
         prefs.edit { putBoolean(KEY_AUTO_START_REST, enabled) }
+    }
+
+    fun setRemindOpenWorkout(enabled: Boolean) {
+        _settings.value = _settings.value.copy(remindOpenWorkout = enabled)
+        prefs.edit { putBoolean(KEY_REMIND_OPEN_WORKOUT, enabled) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -76,6 +84,7 @@ class AppSettings(private val prefs: SharedPreferences) {
 
     private companion object {
         const val KEY_AUTO_START_REST = "auto_start_rest_timer"
+        const val KEY_REMIND_OPEN_WORKOUT = "remind_open_workout"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_COLOR_SCHEME = "color_scheme"
 

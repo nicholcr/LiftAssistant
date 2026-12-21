@@ -1,5 +1,6 @@
 package com.example.liftassistant.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,6 +63,7 @@ object SettingsDestination : NavigationDestination {
 @Composable
 fun SettingsScreen(
     onNavigateUp: () -> Unit,
+    navigateToLongWorkouts: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val settings by viewModel.settings.collectAsState()
@@ -77,6 +79,8 @@ fun SettingsScreen(
         SettingsContent(
             settings = settings,
             onAutoStartRestTimerChange = viewModel::setAutoStartRestTimer,
+            onRemindOpenWorkoutChange = viewModel::setRemindOpenWorkout,
+            onLongWorkoutsClick = navigateToLongWorkouts,
             onThemeModeChange = viewModel::setThemeMode,
             onColorSchemeChange = viewModel::setColorScheme,
             contentPadding = padding
@@ -92,6 +96,8 @@ internal fun SettingsContent(
     onColorSchemeChange: (ColorSchemeChoice) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    onRemindOpenWorkoutChange: (Boolean) -> Unit = {},
+    onLongWorkoutsClick: () -> Unit = {},
     wallpaperColorsAvailable: Boolean = supportsWallpaperColors
 ) {
     Column(
@@ -112,6 +118,25 @@ internal fun SettingsContent(
                 role = Role.Switch,
                 onValueChange = onAutoStartRestTimerChange
             )
+        )
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_remind_open_workout)) },
+            supportingContent = { Text(stringResource(R.string.settings_remind_open_workout_description)) },
+            trailingContent = { Switch(checked = settings.remindOpenWorkout, onCheckedChange = null) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.toggleable(
+                value = settings.remindOpenWorkout,
+                role = Role.Switch,
+                onValueChange = onRemindOpenWorkoutChange
+            )
+        )
+
+        SectionHeader(stringResource(R.string.settings_section_data))
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.long_workouts_title)) },
+            supportingContent = { Text(stringResource(R.string.settings_long_workouts_description)) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            modifier = Modifier.clickable(onClick = onLongWorkoutsClick)
         )
 
         SectionHeader(stringResource(R.string.settings_section_appearance))

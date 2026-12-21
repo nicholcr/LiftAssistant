@@ -2,6 +2,11 @@
 
 package com.example.liftassistant.ui.workout
 
+import java.util.Date
+import java.text.DateFormat
+import androidx.compose.material3.RadioButton
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -65,10 +70,13 @@ internal fun EndWorkoutDialog(
     elapsed: String,
     filledInNotCompleted: Int,
     newPrs: (includeFilledIn: Boolean) -> List<NewPr>,
-    onConfirm: (completeFilledIn: Boolean) -> Unit,
-    onDismiss: () -> Unit
+    onConfirm: (completeFilledIn: Boolean, endAt: Date?) -> Unit,
+    onDismiss: () -> Unit,
+    staleEnd: Date? = null
 ) {
     var completeFilledIn by remember { mutableStateOf(true) }
+    // A workout left running ends at its last set by default (R-WO-14).
+    var endAtLastSet by remember { mutableStateOf(true) }
     val prs = newPrs(completeFilledIn)
     val doneSets = completedSets + if (completeFilledIn) filledInNotCompleted else 0
     AlertDialog(
@@ -105,12 +113,19 @@ internal fun EndWorkoutDialog(
                         )
                     }
                 }
+                if (staleEnd != null) {
+                    StaleEndChoice(
+                        staleEnd = staleEnd,
+                        endAtLastSet = endAtLastSet,
+                        onChange = { endAtLastSet = it }
+                    )
+                }
                 if (prs.isNotEmpty()) NewPrsPanel(prs)
             }
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(completeFilledIn) },
+                onClick = { onConfirm(completeFilledIn, staleEnd?.takeIf { endAtLastSet }) },
                 enabled = !isSaving
             ) {
                 if (isSaving) {
@@ -129,6 +144,35 @@ internal fun EndWorkoutDialog(
             }
         }
     )
+}
+
+/** "Nothing was ticked for a while": end at the last set (default) or now. */
+@Composable
+private fun StaleEndChoice(staleEnd: Date, endAtLastSet: Boolean, onChange: (Boolean) -> Unit) {
+    Column(Modifier.selectableGroup()) {
+        Text(
+            text = stringResource(R.string.stale_end_question),
+            style = MaterialTheme.typography.bodyMedium
+        )
+        listOf(
+            true to stringResource(
+                R.string.stale_end_at_last_set,
+                DateFormat.getTimeInstance(DateFormat.SHORT).format(staleEnd)
+            ),
+            false to stringResource(R.string.stale_end_now)
+        ).forEach { (option, label) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectable(selected = endAtLastSet == option, role = Role.RadioButton, onClick = { onChange(option) })
+                    .padding(vertical = Spacing.extraSmall)
+            ) {
+                RadioButton(selected = endAtLastSet == option, onClick = null)
+                Text(text = label, modifier = Modifier.padding(start = Spacing.small))
+            }
+        }
+    }
 }
 
 /** The new PRs, in the record color: the part of finishing worth celebrating. */

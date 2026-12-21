@@ -5,6 +5,7 @@ import androidx.room.Query
 import com.example.liftassistant.data.PrSet
 import com.example.liftassistant.data.ProgressSet
 import com.example.liftassistant.data.TagSetCount
+import com.example.liftassistant.data.WorkoutTiming
 import com.example.liftassistant.data.WorkoutTotals
 import kotlinx.coroutines.flow.Flow
 import java.util.Date
@@ -88,4 +89,23 @@ interface ProgressDao {
         """
     )
     fun getSetsPerTag(since: Date): Flow<List<TagSetCount>>
+
+    /**
+     * Every finished workout's start and end, oldest first, with its last set ticked at least a
+     * minute before the end (sets EndWorkout completed carry the end time itself).
+     */
+    @Query(
+        """
+        SELECT w.id AS workoutId, w.name AS name, w.date AS date, w.endTime AS endTime,
+            MAX(CASE WHEN ws.completedAt > w.date AND ws.completedAt < w.endTime - 60000
+                THEN ws.completedAt END) AS lastSetAt
+        FROM workouts w
+        LEFT JOIN workout_exercises we ON we.workoutId = w.id
+        LEFT JOIN workout_sets ws ON ws.workoutExerciseId = we.id
+        WHERE w.endTime IS NOT NULL
+        GROUP BY w.id
+        ORDER BY w.date, w.id
+        """
+    )
+    fun getWorkoutTimings(): Flow<List<WorkoutTiming>>
 }

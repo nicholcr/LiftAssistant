@@ -38,6 +38,7 @@ import com.example.liftassistant.domain.workout.UpdateWorkoutDetails
 interface AppContainer {
     val restTimer: RestTimer
     val settings: AppSettings
+    val workoutReminder: com.example.liftassistant.reminder.WorkoutReminder
     val categoryRepository: CategoryRepository
     val exerciseRepository: ExerciseRepository
     val workoutRepository: WorkoutRepository
@@ -66,6 +67,7 @@ interface AppContainer {
 class AppDataContainer(private val context: Context) : AppContainer {
     override val restTimer by lazy { RestTimer(context) }
     override val settings by lazy { AppSettings(context) }
+    override val workoutReminder by lazy { com.example.liftassistant.reminder.WorkoutReminder(context) }
     private val transactionRunner: TransactionRunner by lazy {
         RoomTransactionRunner(LiftAssistantDatabase.getDatabase(context))
     }

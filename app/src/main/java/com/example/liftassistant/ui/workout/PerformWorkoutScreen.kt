@@ -2,6 +2,13 @@
 
 package com.example.liftassistant.ui.workout
 
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +39,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import com.example.liftassistant.domain.progress.LongWorkouts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -104,6 +112,18 @@ fun PerformWorkoutScreen(
         stringResource(R.string.set_deleted, deleted.index + 1, deleted.exerciseName)
     }
     val undoLabel = stringResource(R.string.undo)
+
+    // The open-workout reminder (R-WO-15) needs notification permission; ask once per live workout.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val context = LocalContext.current
+    LaunchedEffect(uiState.workout?.id, isEditing) {
+        if (uiState.workout == null || isEditing) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     // Each swipe-delete offers Undo; a newer delete replaces the older offer.
     LaunchedEffect(uiState.deletedSet) {
@@ -189,8 +209,14 @@ fun PerformWorkoutScreen(
     }
 
     if (showEndWorkoutDialog) {
+        val staleEnd = remember(uiState.workout, uiState.lastSetCompletedAt) {
+            uiState.workout?.let { workout ->
+                LongWorkouts.staleEnd(workout.date, uiState.lastSetCompletedAt, java.util.Date())
+            }
+        }
         EndWorkoutDialog(
             isSaving = uiState.isSaving,
+            staleEnd = staleEnd,
             completedSets = uiState.completedSetCount,
             elapsed = formatElapsedTime(elapsedSeconds),
             filledInNotCompleted = uiState.filledInNotCompletedCount,

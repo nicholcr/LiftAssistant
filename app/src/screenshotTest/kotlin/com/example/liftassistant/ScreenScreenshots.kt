@@ -347,8 +347,27 @@ fun FinishWorkoutDialogScreenshot() {
             elapsed = formatDuration(47 * 60_000L),
             filledInNotCompleted = 1,
             newPrs = { listOf(NewPr("Bench Press", 205f, 195f), NewPr("Pull-up", 30f, 25f)) },
-            onConfirm = {},
+            onConfirm = { _, _ -> },
             onDismiss = {}
+        )
+    }
+}
+
+/** Finishing a workout left running offers to end it at the last set (R-WO-14). */
+@PreviewTest
+@PhonePreviews
+@Composable
+fun FinishStaleWorkoutDialogScreenshot() {
+    LiveWorkoutScreen {
+        EndWorkoutDialog(
+            isSaving = false,
+            completedSets = liveWorkoutState.completedSetCount,
+            elapsed = formatDuration(26 * 3_600_000L + 12 * 60_000L),
+            filledInNotCompleted = 0,
+            newPrs = { emptyList() },
+            onConfirm = { _, _ -> },
+            onDismiss = {},
+            staleEnd = Date(now.time - 25 * HOUR)
         )
     }
 }
@@ -601,6 +620,50 @@ fun ProgressAllTimeScreenshot() {
                 initialPeriod = com.example.liftassistant.domain.progress.Period.ALL_TIME,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+    }
+}
+
+/** Workouts left running, with suggested end times (R-PG-17), and the Progress tab banner. */
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LongWorkoutsScreenshot() {
+    fun timing(id: Int, name: String, daysAgo: Int, lengthMillis: Long, lastSetAfter: Long?) =
+        com.example.liftassistant.data.WorkoutTiming(
+            workoutId = id,
+            name = name,
+            date = Date(now.time - daysAgo * 24 * HOUR - 6 * HOUR),
+            endTime = Date(now.time - daysAgo * 24 * HOUR - 6 * HOUR + lengthMillis),
+            lastSetAt = lastSetAfter?.let { Date(now.time - daysAgo * 24 * HOUR - 6 * HOUR + it) }
+        )
+    val workouts = com.example.liftassistant.domain.progress.LongWorkouts.find(
+        listOf(
+            timing(1, "Upper A", 40, 62 * 60_000L, null),
+            timing(2, "Lower A", 38, 58 * 60_000L, null),
+            timing(3, "Upper B", 12, 51 * HOUR, 68 * 60_000L),
+            timing(4, "Lower B", 3, 9 * HOUR + 20 * 60_000L, null),
+        )
+    )
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.long_workouts_title), canNavigateBack = true) }
+        ) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                com.example.liftassistant.ui.progress.LongWorkoutsBanner(
+                    count = workouts.size,
+                    onReview = {},
+                    modifier = Modifier.padding(horizontal = Spacing.screenMargin, vertical = Spacing.small)
+                )
+                com.example.liftassistant.ui.progress.LongWorkoutsContent(
+                    workouts = workouts,
+                    onFix = {},
+                    onFixAll = {},
+                    onOpen = {},
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(),
+                    now = now.time
+                )
+            }
         }
     }
 }

@@ -527,6 +527,15 @@ class UseCaseTest {
     }
 
     @Test
+    fun aWorkoutLeftRunningCanEndAtAnEarlierTime() = runTest {
+        val workoutId = store.workouts.insertWorkout(Workout(name = "Forgot", date = Date(1_000))).toInt()
+
+        endWorkout()(workoutId, endAt = Date(5_000))
+
+        assertEquals(Date(5_000), store.tables.workouts.getValue(workoutId).endTime)
+    }
+
+    @Test
     fun endingAFinishedWorkoutChangesNothing() = runTest {
         val workoutId = store.workouts.insertWorkout(Workout(name = "Done", endTime = Date(1_000))).toInt()
         val before = store.tables

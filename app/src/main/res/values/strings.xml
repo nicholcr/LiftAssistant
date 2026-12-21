@@ -278,6 +278,36 @@
     <string name="progress_this_week">This week</string>
     <string name="progress_this_month">This month</string>
     <string name="progress_all_time">All time</string>
+    <!-- Workouts left running (R-PG-17) -->
+    <string name="long_workouts_title">Workouts left running</string>
+    <string name="long_workouts_intro">These workouts ran over %1$d hours, which inflates your time totals. Fix sets the end to shortly after your last set; your sets don\'t change.</string>
+    <string name="long_workouts_fix_all">Fix all %d</string>
+    <string name="long_workouts_fix">Fix</string>
+    <string name="long_workouts_open">Open workout</string>
+    <string name="long_workouts_after_last_set">%1$d min after your last set at %2$s</string>
+    <string name="long_workouts_estimate">No set was ticked during it, so this uses your typical workout length</string>
+    <string name="long_workouts_empty_title">Nothing to fix</string>
+    <string name="long_workouts_empty_message">No workout ran over %d hours.</string>
+    <plurals name="long_workouts_fixed">
+        <item quantity="one">Fixed %d workout</item>
+        <item quantity="other">Fixed %d workouts</item>
+    </plurals>
+    <plurals name="long_workouts_banner">
+        <item quantity="one">%1$d workout ran over %2$d hours</item>
+        <item quantity="other">%1$d workouts ran over %2$d hours</item>
+    </plurals>
+    <string name="long_workouts_banner_detail">Probably left running. It inflates your time totals.</string>
+    <string name="long_workouts_review">Review</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_remind_open_workout">Remind me about an open workout</string>
+    <string name="settings_remind_open_workout_description">Notify me if the app has been in the background for an hour with a workout still running</string>
+    <string name="reminder_channel">Workout reminders</string>
+    <string name="reminder_title">Workout still in progress</string>
+    <string name="reminder_text">%1$s started %2$s ago. Tap to finish it, or keep going.</string>
+    <string name="stale_end_question">Nothing was ticked for a while. Was it left running?</string>
+    <string name="stale_end_at_last_set">End at %s, just after the last set</string>
+    <string name="stale_end_now">End now</string>
+    <string name="settings_long_workouts_description">Fix end times of workouts that ran over 4 hours</string>
     <string name="progress_range_compared">%1$s, compared with %2$s</string>
     <string name="progress_since">Since %s</string>
     <string name="progress_avg_per_week">%s a week</string>
