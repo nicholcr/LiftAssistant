@@ -3,7 +3,6 @@
 package com.example.liftassistant.ui.workout_routine
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,38 +15,37 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
+import com.example.liftassistant.ui.components.ConfirmDeleteDialog
+import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.filled.SearchOff
+import com.example.liftassistant.ui.components.EmptyState
 import com.example.liftassistant.data.RoutineSearchTerm
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.ui.AppViewModelProvider
@@ -146,27 +144,30 @@ internal fun WorkoutRoutineListBody(
             onQueryChange = onSearchQueryChange,
             placeholder = stringResource(R.string.search_routines),
             modifier = Modifier.padding(
-                start = dimensionResource(R.dimen.padding_medium),
-                end = dimensionResource(R.dimen.padding_medium),
+                start = Spacing.medium,
+                end = Spacing.medium,
                 top = contentPadding.calculateTopPadding(),
-                bottom = dimensionResource(R.dimen.padding_small)
+                bottom = Spacing.small
             )
         )
         if (results.isEmpty()) {
-            Text(
-                text = stringResource(
-                    if (routineList.isEmpty()) R.string.empty_routine_list
-                    else R.string.empty_searched_routine_list
-                ),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium))
-            )
+            if (routineList.isEmpty()) {
+                EmptyState(
+                    icon = Icons.AutoMirrored.Filled.ListAlt,
+                    title = stringResource(R.string.empty_routine_list_title),
+                    message = stringResource(R.string.empty_routine_list)
+                )
+            } else {
+                EmptyState(
+                    icon = Icons.Default.SearchOff,
+                    title = stringResource(R.string.empty_searched_routine_list)
+                )
+            }
         } else {
             LazyColumn(
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                 modifier = Modifier.padding(
-                    horizontal = dimensionResource(R.dimen.padding_small)
+                    horizontal = Spacing.small
                 )
             ) {
                 items(
@@ -181,7 +182,7 @@ internal fun WorkoutRoutineListBody(
                         onEditClick = { onEditClick(routine.id) },
                         onDeleteClick = { onDeleteClick(routine) },
                         modifier = Modifier.padding(
-                            dimensionResource(R.dimen.padding_small)
+                            Spacing.small
                         )
                     )
                 }
@@ -207,7 +208,7 @@ private fun WorkoutRoutineCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onRoutineClick() }
-                .padding(dimensionResource(R.dimen.padding_medium)),
+                .padding(Spacing.medium),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -245,22 +246,11 @@ private fun DeleteRoutineDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_routine)) },
-        text = {
-            Text(stringResource(R.string.delete_routine_confirmation, routineName))
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.delete_routine),
+        message = stringResource(R.string.delete_routine_confirmation, routineName),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 

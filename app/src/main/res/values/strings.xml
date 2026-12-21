@@ -4,7 +4,8 @@
     <string name="workout_summary_title">Workout Summary</string>
     <string name="perform_workout_title">Workout</string>
     <string name="workout_routine_list_title">Routines</string>
-    <string name="empty_workout_list">No workouts yet. Start one to get going.</string>
+    <string name="empty_workout_list_title">No workouts yet</string>
+    <string name="empty_workout_list">Workouts you finish will show up here.</string>
     <string name="start_workout">Start workout</string>
     <string name="workout_in_progress">Tap to resume</string>
     <string name="resume_workout">Resume workout</string>
@@ -15,7 +16,8 @@
     <string name="add_exercise">Add exercise</string>
     <string name="edit_exercise">Edit exercise</string>
     <string name="delete_exercise">Delete exercise</string>
-    <string name="empty_exercise_list">No exercises yet. Add one to get started.</string>
+    <string name="empty_exercise_list_title">No exercises yet</string>
+    <string name="empty_exercise_list">Add the exercises you do, then use them in routines and workouts.</string>
     <string name="empty_filtered_exercise_list">No exercises found with this tag.</string>
     <string name="pr_weight">PR weight</string>
     <string name="latest_weight">Latest weight</string>
@@ -28,6 +30,7 @@
     <string name="no">No</string>
     <string name="delete_exercise_confirmation">Are you sure you want to delete %s?</string>
     <string name="confirm">Confirm</string>
+    <string name="delete">Delete</string>
     <string name="cancel">Cancel</string>
     <string name="exercise_name">Exercise name</string>
     <string name="categories">Tags</string>
@@ -70,10 +73,12 @@
     <string name="add_routine">Add routine</string>
     <string name="edit_routine">Edit routine</string>
     <string name="delete_routine">Delete routine</string>
-    <string name="empty_routine_list">No routines yet. Add one to get started.</string>
+    <string name="empty_routine_list_title">No routines yet</string>
+    <string name="empty_routine_list">A routine is a saved plan, like Upper A, that you can start workouts from.</string>
     <string name="delete_routine_confirmation">Are you sure you want to delete %s?</string>
     <string name="workout_routine_title">Routine</string>
-    <string name="empty_routine_slots">No exercises in this routine yet. Tap edit to add some.</string>
+    <string name="empty_routine_slots_title">No exercises yet</string>
+    <string name="empty_routine_slots">Tap edit to add exercises to this routine.</string>
     <string name="flexible_slot">Flexible slot</string>
     <string name="flexible_slot_label">Flexible</string>
     <string name="routine_name">Routine name</string>
@@ -106,7 +111,7 @@
     <string name="resume">Resume</string>
     <string name="discard_workout">Discard workout</string>
     <string name="dismiss">Dismiss</string>
-    <string name="search_or_select_exercise">Search or select exercise…</string>
+    <string name="choose_exercise">Choose exercise</string>
     <string name="select_exercise_for_slot">Select exercise for %s</string>
     <string name="manage_categories">Manage tags</string>
     <string name="new_category_name">New tag name…</string>

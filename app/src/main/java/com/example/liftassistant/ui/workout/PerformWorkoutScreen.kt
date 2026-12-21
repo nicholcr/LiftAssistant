@@ -17,7 +17,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,21 +30,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
+import com.example.liftassistant.ui.components.ConfirmDeleteDialog
 import com.example.liftassistant.ui.formatDuration
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.data.WorkoutSet
@@ -237,28 +237,20 @@ fun PerformWorkoutScreen(
     }
 
     removing?.let { item ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text(stringResource(R.string.remove_exercise)) },
-            text = {
-                Text(
-                    pluralStringResource(
-                        R.plurals.remove_exercise_confirmation,
-                        item.sets.count { it.isCompleted },
-                        item.exercise.name,
-                        item.sets.count { it.isCompleted }
-                    )
-                )
+        ConfirmDeleteDialog(
+            title = stringResource(R.string.remove_exercise),
+            message = pluralStringResource(
+                R.plurals.remove_exercise_confirmation,
+                item.sets.count { it.isCompleted },
+                item.exercise.name,
+                item.sets.count { it.isCompleted }
+            ),
+            confirmLabel = stringResource(R.string.remove),
+            onConfirm = {
+                viewModel.removeExercise(item.workoutExercise.id)
+                removing = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.removeExercise(item.workoutExercise.id)
-                    removing = null
-                }) { Text(stringResource(R.string.remove)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) }
-            }
+            onDismiss = { removing = null }
         )
     }
 
@@ -304,10 +296,10 @@ internal fun PerformWorkoutContent(
             state = lazyListState,
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(
-                dimensionResource(R.dimen.padding_small)
+                Spacing.small
             ),
             modifier = Modifier.padding(
-                horizontal = dimensionResource(R.dimen.padding_small)
+                horizontal = Spacing.small
             )
         ) {
             items(
@@ -335,7 +327,7 @@ internal fun PerformWorkoutContent(
                             )
                         },
                         modifier = Modifier.padding(
-                            dimensionResource(R.dimen.padding_small)
+                            Spacing.small
                         )
                     )
                 }
@@ -351,7 +343,7 @@ internal fun PerformWorkoutContent(
                     },
                     onSkip = { onSkipSlot(unresolvedSlot) },
                     modifier = Modifier.padding(
-                        dimensionResource(R.dimen.padding_small)
+                        Spacing.small
                     )
                 )
             }

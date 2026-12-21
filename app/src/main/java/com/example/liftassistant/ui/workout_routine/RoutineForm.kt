@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import com.example.liftassistant.ui.search.ListSearch
-import com.example.liftassistant.ui.search.SearchField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,33 +23,33 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
+import com.example.liftassistant.ui.components.ExercisePickerDialog
+import com.example.liftassistant.ui.components.PickerListItem
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseWithCategories
@@ -90,13 +88,13 @@ fun RoutineForm(
     LazyColumn(
         state = lazyListState,
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
-        modifier = modifier.padding(horizontal = dimensionResource(R.dimen.padding_small))
+        verticalArrangement = Arrangement.spacedBy(Spacing.small),
+        modifier = modifier.padding(horizontal = Spacing.small)
     ) {
         item {
             Column(
                 modifier = Modifier.padding(
-                    vertical = dimensionResource(R.dimen.padding_small)
+                    vertical = Spacing.small
                 )
             ) {
                 OutlinedTextField(
@@ -107,14 +105,14 @@ fun RoutineForm(
                     singleLine = true,
                     isError = formState.name.isBlank() && formState.name != ""
                 )
-                Spacer(modifier = Modifier.height(dimensionResource(R.dimen.padding_small)))
+                Spacer(modifier = Modifier.height(Spacing.small))
                 Text(
                     text = stringResource(R.string.routine_slots_label),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (formState.slots.isEmpty()) {
-                    Spacer(modifier = Modifier.height(dimensionResource(R.dimen.padding_small)))
+                    Spacer(modifier = Modifier.height(Spacing.small))
                     Text(
                         text = stringResource(R.string.empty_routine_form),
                         style = MaterialTheme.typography.bodyMedium,
@@ -149,7 +147,7 @@ fun RoutineForm(
         }
 
         item {
-            Spacer(modifier = Modifier.height(dimensionResource(R.dimen.padding_small)))
+            Spacer(modifier = Modifier.height(Spacing.small))
             Button(
                 onClick = onSaveClick,
                 enabled = formState.isValid,
@@ -183,8 +181,8 @@ fun RoutineSlotCard(
         )
     ) {
         Column(
-            modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium)),
-            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+            modifier = Modifier.padding(Spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(Spacing.small)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -211,7 +209,7 @@ fun RoutineSlotCard(
                             contentDescription = stringResource(R.string.change_exercise),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
-                                .padding(start = dimensionResource(R.dimen.padding_small))
+                                .padding(start = Spacing.small)
                                 .size(18.dp)
                         )
                     }
@@ -247,7 +245,7 @@ fun RoutineSlotCard(
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.small)
                 ) {
                     availableTags.forEach { tag ->
                         val isSelected = slot.tags.any { it.id == tag.id }
@@ -320,89 +318,23 @@ fun RoutineExercisePickerDialog(
     onFlexibleSelected: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-    val filteredExercises = remember(availableExercises, searchQuery) {
-        ListSearch.filterExercises(availableExercises, searchQuery, categoryId = null)
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(if (onFlexibleSelected != null) R.string.add_exercise else R.string.change_exercise))
-        },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(
-                    dimensionResource(R.dimen.padding_small)
+    ExercisePickerDialog(
+        title = stringResource(if (onFlexibleSelected != null) R.string.add_exercise else R.string.change_exercise),
+        exercises = availableExercises,
+        onExerciseSelected = { onExerciseSelected(it.exercise) },
+        onDismiss = onDismiss,
+        header = onFlexibleSelected?.let { onFlexible ->
+            {
+                PickerListItem(
+                    title = stringResource(R.string.add_flexible_slot),
+                    supportingText = stringResource(R.string.add_flexible_slot_description),
+                    onClick = onFlexible,
+                    leadingContent = { Icon(Icons.Default.Shuffle, contentDescription = null) },
+                    emphasized = true
                 )
-            ) {
-                SearchField(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    placeholder = stringResource(R.string.search_exercises),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    if (onFlexibleSelected != null) {
-                        item(key = "flexible") {
-                            PickerRow(
-                                title = stringResource(R.string.add_flexible_slot),
-                                subtitle = stringResource(R.string.add_flexible_slot_description),
-                                onClick = onFlexibleSelected
-                            )
-                            HorizontalDivider()
-                        }
-                    }
-                    items(
-                        items = filteredExercises,
-                        key = { it.exercise.id }
-                    ) { exerciseWithCategories ->
-                        PickerRow(
-                            title = exerciseWithCategories.exercise.name,
-                            subtitle = exerciseWithCategories.categories
-                                .joinToString(", ") { it.name }
-                                .ifEmpty { null },
-                            onClick = { onExerciseSelected(exerciseWithCategories.exercise) }
-                        )
-                        HorizontalDivider()
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
             }
         }
     )
-}
-
-@Composable
-private fun PickerRow(title: String, subtitle: String?, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.Start
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
 }
 
 @Preview(showBackground = true)

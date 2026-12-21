@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,18 +25,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -45,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
+import com.example.liftassistant.ui.components.ConfirmDeleteDialog
 import com.example.liftassistant.domain.workout.ExerciseCardRules
 import com.example.liftassistant.ui.formatDuration
 import com.example.liftassistant.data.Exercise
@@ -143,8 +142,8 @@ internal fun WorkoutSummaryContent(
 ) {
     LazyColumn(
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
-        modifier = modifier.padding(horizontal = dimensionResource(R.dimen.padding_small))
+        verticalArrangement = Arrangement.spacedBy(Spacing.small),
+        modifier = modifier.padding(horizontal = Spacing.small)
     ) {
         item {
             WorkoutSummaryHeader(workout = uiState.workout)
@@ -163,7 +162,7 @@ internal fun WorkoutSummaryContent(
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(dimensionResource(R.dimen.padding_medium))
+                        .padding(Spacing.medium)
                 )
             }
         }
@@ -178,12 +177,12 @@ private fun WorkoutSummaryHeader(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = dimensionResource(R.dimen.padding_small)),
+            .padding(vertical = Spacing.small),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium)),
-            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+            modifier = Modifier.padding(Spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(Spacing.small)
         ) {
             workout?.date?.let { date ->
                 SummaryDetailRow(
@@ -214,7 +213,7 @@ private fun WorkoutSummaryExerciseCard(
             Text(
                 text = exerciseItem.exercise.name,
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium))
+                modifier = Modifier.padding(Spacing.medium)
             )
             HorizontalDivider()
             if (exerciseItem.sets.isEmpty()) {
@@ -222,17 +221,17 @@ private fun WorkoutSummaryExerciseCard(
                     text = stringResource(R.string.no_sets_logged),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium))
+                    modifier = Modifier.padding(Spacing.medium)
                 )
             } else {
                 Column(
-                    modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium)),
+                    modifier = Modifier.padding(Spacing.medium),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(
-                            dimensionResource(R.dimen.padding_medium)
+                            Spacing.medium
                         )
                     ) {
                         Text(
@@ -275,7 +274,7 @@ private fun SummarySetRow(
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(
-            dimensionResource(R.dimen.padding_medium)
+            Spacing.medium
         )
     ) {
         Text(
@@ -330,22 +329,11 @@ private fun DeleteWorkoutDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_workout)) },
-        text = {
-            Text(stringResource(R.string.delete_workout_confirmation, workoutName))
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.delete_workout),
+        message = stringResource(R.string.delete_workout_confirmation, workoutName),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 

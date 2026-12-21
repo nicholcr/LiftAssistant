@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
@@ -24,13 +23,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
 import com.example.liftassistant.data.SetGroup
 import com.example.liftassistant.data.SetScheme
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
@@ -71,7 +70,7 @@ fun SetSchemeEditor(
             update(groups + groups.last().copy(sets = 1))
         }) {
             Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(Modifier.size(dimensionResource(R.dimen.padding_small)))
+            Spacer(Modifier.size(Spacing.small))
             Text(stringResource(R.string.add_set_group))
         }
     }
@@ -116,7 +115,7 @@ private fun SetGroupRow(
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+            horizontalArrangement = Arrangement.spacedBy(Spacing.small)
         ) {
             FilterChip(
                 selected = group.hasRange,

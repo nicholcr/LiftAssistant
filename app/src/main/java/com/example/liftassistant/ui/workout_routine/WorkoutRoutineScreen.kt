@@ -26,19 +26,21 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
+import androidx.compose.material.icons.filled.FitnessCenter
+import com.example.liftassistant.ui.components.EmptyState
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.RoutineSlot
 import com.example.liftassistant.data.WorkoutRoutine
@@ -119,21 +121,20 @@ private fun WorkoutRoutineContent(
             modifier = modifier.padding(contentPadding),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = stringResource(R.string.empty_routine_slots),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium))
+            EmptyState(
+                icon = Icons.Default.FitnessCenter,
+                title = stringResource(R.string.empty_routine_slots_title),
+                message = stringResource(R.string.empty_routine_slots)
             )
         }
     } else {
         LazyColumn(
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(
-                dimensionResource(R.dimen.padding_small)
+                Spacing.small
             ),
             modifier = modifier.padding(
-                horizontal = dimensionResource(R.dimen.padding_small)
+                horizontal = Spacing.small
             )
         ) {
             items(
@@ -156,8 +157,8 @@ private fun RoutineSlotCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium)),
-            verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+            modifier = Modifier.padding(Spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(Spacing.small)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

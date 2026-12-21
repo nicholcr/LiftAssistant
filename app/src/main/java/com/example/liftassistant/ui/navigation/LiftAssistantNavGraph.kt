@@ -5,16 +5,16 @@ package com.example.liftassistant.ui.navigation
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -24,18 +24,12 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,6 +44,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.exercise.AddExerciseDestination
@@ -73,8 +68,6 @@ import com.example.liftassistant.ui.workout_routine.WorkoutRoutineDestination
 import com.example.liftassistant.ui.workout_routine.WorkoutRoutineListDestination
 import com.example.liftassistant.ui.workout_routine.WorkoutRoutineListScreen
 import com.example.liftassistant.ui.workout_routine.WorkoutRoutineScreen
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 @Composable
 fun LiftAssistantNavHost(
@@ -92,6 +85,7 @@ fun LiftAssistantNavHost(
             currentRoute != PerformWorkoutDestination.routeWithRoutineArg
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         bottomBar = {
             Column {
                 ActiveWorkoutBanner(
@@ -114,7 +108,11 @@ fun LiftAssistantNavHost(
         NavHost(
             navController = navController,
             startDestination = BottomNavItem.History.route,
-            modifier = modifier.padding(innerPadding)
+            // Each screen's own Scaffold handles the status bar; consuming the shell's padding
+            // here stops the screens from padding for the status bar a second time.
+            modifier = modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
             navigation(
                 route = BottomNavItem.History.route,
@@ -366,7 +364,7 @@ private fun ActiveWorkoutBanner(
                         .fillMaxWidth()
                         .clickable { onBannerClick() }
                         .padding(
-                            horizontal = dimensionResource(R.dimen.padding_medium),
+                            horizontal = Spacing.medium,
                             vertical = 12.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically,
