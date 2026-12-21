@@ -87,10 +87,19 @@ class ProgressRangesTest {
     }
 
     @Test
-    fun barsArePerDayWeekOrMonthByLength() {
-        assertEquals(Granularity.DAY, ProgressRanges.granularity(DayRange(0, 30)))
-        assertEquals(Granularity.WEEK, ProgressRanges.granularity(DayRange(0, 91)))
-        assertEquals(Granularity.MONTH, ProgressRanges.granularity(DayRange(0, 365)))
+    fun chartIsDayDotsWeeklyBarsOrATrendByLength() {
+        assertEquals(ChartStyle.DAY_STRIP, ProgressRanges.chartStyle(DayRange(0, 6)))
+        assertEquals(ChartStyle.WEEK_BARS, ProgressRanges.chartStyle(DayRange(0, 30)))
+        assertEquals(ChartStyle.WEEK_BARS, ProgressRanges.chartStyle(DayRange(0, 91)))
+        assertEquals(ChartStyle.WEEK_TREND, ProgressRanges.chartStyle(DayRange(0, 365)))
+    }
+
+    @Test
+    fun trendIsAFourWeekAverageOfFinishedWeeks() {
+        val monday = Dashboard.weekStartDay(Dashboard.weekOf(today))
+        val buckets = listOf(4, 2, 0, 2, 6, 1).mapIndexed { i, count -> Bucket(monday - 7L * (5 - i), count) }
+        val trend = ProgressRanges.movingAverage(buckets, today)
+        assertEquals(listOf(4.0, 3.0, 2.0, 2.0, 2.5, null), trend)
     }
 
     @Test
@@ -107,15 +116,5 @@ class ProgressRangesTest {
         assertEquals(today, buckets.last().startDay)
         assertEquals(3, ProgressRanges.currentBucketIndex(buckets, Granularity.WEEK, today))
         assertEquals(1.0, ProgressRanges.average(buckets, Granularity.WEEK, today), 1e-9)
-    }
-
-    @Test
-    fun monthlyBucketsStartOnTheFirst() {
-        val workouts = listOf(workout(at(2026, Calendar.NOVEMBER, 5)), workout(at(2026, Calendar.NOVEMBER, 20)))
-        val range = DayRange(day(2026, Calendar.JANUARY, 1), day(2026, Calendar.DECEMBER, 31))
-        val buckets = ProgressRanges.buckets(workouts, range, Granularity.MONTH, utc)
-        assertEquals(12, buckets.size)
-        assertEquals(day(2026, Calendar.NOVEMBER, 1), buckets[10].startDay)
-        assertEquals(2, buckets[10].count)
     }
 }

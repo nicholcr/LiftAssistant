@@ -30,8 +30,19 @@ data class ProgressRange(
     val lengthDays: Long get() = days.endDay - days.startDay + 1
 }
 
-/** How the workouts chart groups a range: a bar per day, week or month. */
-enum class Granularity { DAY, WEEK, MONTH }
+/** How the workouts chart groups a range: per day or per week. */
+enum class Granularity { DAY, WEEK }
+
+/**
+ * How the workouts card shows a range (R-PG-12): a strip of day dots for a week or less (a day
+ * has 0 or 1 workouts, so on/off reads best), weekly bars up to about six months, and a smoothed
+ * weekly trend line over faint weekly bars beyond that.
+ */
+enum class ChartStyle(val granularity: Granularity) {
+    DAY_STRIP(Granularity.DAY),
+    WEEK_BARS(Granularity.WEEK),
+    WEEK_TREND(Granularity.WEEK)
+}
 
 /** Workouts in one bar of the chart, starting on [startDay]. */
 data class Bucket(val startDay: Long, val count: Int)
@@ -76,15 +87,31 @@ object ProgressRanges {
     private fun months(firstMonth: Int, count: Int) =
         DayRange(Dashboard.monthStartDay(firstMonth), Dashboard.monthStartDay(firstMonth + count) - 1)
 
-    /** A bar per day up to a month, per week up to six months, per month beyond. */
-    fun granularity(range: DayRange): Granularity {
+    /** Day dots up to a week, weekly bars up to 186 days, a weekly trend line beyond. */
+    fun chartStyle(range: DayRange): ChartStyle {
         val length = range.endDay - range.startDay + 1
         return when {
-            length <= 31 -> Granularity.DAY
-            length <= 186 -> Granularity.WEEK
-            else -> Granularity.MONTH
+            length <= 7 -> ChartStyle.DAY_STRIP
+            length <= 186 -> ChartStyle.WEEK_BARS
+            else -> ChartStyle.WEEK_TREND
         }
     }
+
+    /** Weeks in the trend line's moving average. */
+    const val TREND_WINDOW = 4
+
+    /**
+     * The trend line: for each finished week, the average of it and the weeks before it, up to
+     * [window] in all. Weeks still under way or ahead of [today] get no value (null).
+     */
+    fun movingAverage(buckets: List<Bucket>, today: Long, window: Int = TREND_WINDOW): List<Double?> =
+        buckets.indices.map { i ->
+            if (buckets[i].startDay + 6 >= today) null
+            else {
+                val from = maxOf(0, i - window + 1)
+                buckets.subList(from, i + 1).sumOf { it.count }.toDouble() / (i + 1 - from)
+            }
+        }
 
     private fun WorkoutTotals.day(timeZone: TimeZone) = ExerciseChart.epochDay(date, timeZone)
 
@@ -105,8 +132,8 @@ object ProgressRanges {
     )
 
     /**
-     * Workouts per bar across [range], oldest first, empty bars as 0. Bars at the edges cover
-     * whole weeks or months even where the range starts or ends partway through one.
+     * Workouts per day or week across [range], oldest first, empty ones as 0. Weeks at the edges
+     * are whole even where the range starts or ends partway through one.
      */
     fun buckets(
         workouts: List<WorkoutTotals>,
@@ -126,12 +153,6 @@ object ProgressRanges {
                     Bucket(Dashboard.weekStartDay(it), counts[it] ?: 0)
                 }
             }
-            Granularity.MONTH -> {
-                val counts = days.groupingBy { Dashboard.monthOf(it) }.eachCount()
-                (Dashboard.monthOf(range.startDay)..Dashboard.monthOf(range.endDay)).map {
-                    Bucket(Dashboard.monthStartDay(it), counts[it] ?: 0)
-                }
-            }
         }
     }
 
@@ -141,7 +162,6 @@ object ProgressRanges {
             val end = when (granularity) {
                 Granularity.DAY -> bucket.startDay
                 Granularity.WEEK -> bucket.startDay + 6
-                Granularity.MONTH -> Dashboard.monthStartDay(Dashboard.monthOf(bucket.startDay) + 1) - 1
             }
             end < today
         }
@@ -154,7 +174,6 @@ object ProgressRanges {
             index >= 0 && when (granularity) {
                 Granularity.DAY -> buckets[index].startDay == today
                 Granularity.WEEK -> today <= buckets[index].startDay + 6
-                Granularity.MONTH -> Dashboard.monthOf(buckets[index].startDay) == Dashboard.monthOf(today)
             }
         } ?: -1
 

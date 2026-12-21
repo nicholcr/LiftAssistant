@@ -2,6 +2,14 @@
 
 package com.example.liftassistant.ui.progress
 
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.data.LineCartesianLayerModel
+import com.example.liftassistant.domain.progress.ChartStyle
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.unit.Dp
 import com.example.liftassistant.domain.progress.RangeSelection
 import com.example.liftassistant.domain.progress.RangePreset
@@ -215,9 +223,9 @@ internal fun ProgressContent(
     val firstDay = remember(workouts, timeZone) { ExerciseChart.epochDay(workouts.first().date, timeZone) }
     val range = remember(selection, today, firstDay) { ProgressRanges.resolve(selection, today, firstDay) }
     val comparison = remember(workouts, range) { ProgressRanges.compare(workouts, range, timeZone) }
-    val granularity = remember(range) { ProgressRanges.granularity(range.days) }
-    val buckets = remember(workouts, range, granularity) {
-        ProgressRanges.buckets(workouts, range.days, granularity, timeZone)
+    val style = remember(range) { ProgressRanges.chartStyle(range.days) }
+    val buckets = remember(workouts, range, style) {
+        ProgressRanges.buckets(workouts, range.days, style.granularity, timeZone)
     }
     val days = remember(workouts) { Dashboard.workoutDays(workouts, timeZone) }
     val streaks = remember(workouts, now) { Dashboard.streaks(workouts, now, timeZone) }
@@ -241,7 +249,7 @@ internal fun ProgressContent(
             RangeTotalsSection(range = range, onSelect = onSelect, comparison = comparison, today = today)
         }
         item(key = "frequency") {
-            FrequencyChartCard(buckets = buckets, granularity = granularity, today = today)
+            FrequencyChartCard(buckets = buckets, style = style, today = today)
         }
         item(key = "calendar") {
             ConsistencyCard(workoutDays = days, range = range.days, today = today, streaks = streaks)
@@ -671,38 +679,57 @@ private fun SectionCard(
     }
 }
 
-/** Bars of workouts per day, week or month across the range, the one under way lighter, with the average dashed. */
+/**
+ * How often you trained in the range (R-PG-12): day dots for a week, weekly bars up to about six
+ * months, and a smoothed weekly trend over faint weekly bars for longer ranges.
+ */
 @Composable
 private fun FrequencyChartCard(
     buckets: List<Bucket>,
-    granularity: Granularity,
+    style: ChartStyle,
     today: Long,
     modifier: Modifier = Modifier
 ) {
-    val average = remember(buckets, granularity, today) { ProgressRanges.average(buckets, granularity, today) }
+    if (style == ChartStyle.DAY_STRIP) {
+        val past = buckets.filter { it.startDay <= today }
+        SectionCard(
+            title = stringResource(R.string.progress_workout_days_title),
+            subtitle = stringResource(
+                R.string.progress_workout_days_count,
+                past.count { it.count > 0 },
+                past.size
+            ),
+            modifier = modifier
+        ) {
+            DayStrip(days = buckets, today = today)
+        }
+        return
+    }
+
+    val average = remember(buckets, today) { ProgressRanges.average(buckets, Granularity.WEEK, today) }
     val averageText = String.format(Locale.getDefault(), "%.1f", average)
-    val (title, subtitle) = when (granularity) {
-        Granularity.DAY -> R.string.progress_per_day_title to R.string.progress_per_day_average
-        Granularity.WEEK -> R.string.progress_weekly_title to R.string.progress_per_week_average
-        Granularity.MONTH -> R.string.progress_per_month_title to R.string.progress_per_month_average
+    val trend = remember(buckets, today, style) {
+        if (style == ChartStyle.WEEK_TREND) ProgressRanges.movingAverage(buckets, today) else null
     }
     SectionCard(
-        title = stringResource(title),
-        subtitle = stringResource(subtitle, averageText),
+        title = stringResource(R.string.progress_weekly_title),
+        subtitle = if (trend != null) {
+            stringResource(R.string.progress_trend_subtitle, ProgressRanges.TREND_WINDOW, averageText)
+        } else stringResource(R.string.progress_per_week_average, averageText),
         modifier = modifier
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            // Size bars to the width, so the chart never has to shrink to fit (which made
-            // a month of daily bars hairline-thin). The y-axis labels take about 32 dp.
+            // Size bars to the width, so the chart never has to shrink to fit (which made many
+            // bars hairline-thin). The y-axis labels take about 32 dp.
             val pitch = (maxWidth - 32.dp) / buckets.size.coerceAtLeast(1)
             val thickness = (pitch * 0.6f).coerceIn(2.dp, 14.dp)
-            FrequencyColumnChart(
+            WeeklyChart(
                 buckets = buckets,
-                granularity = granularity,
-                currentIndex = remember(buckets, granularity, today) {
-                    ProgressRanges.currentBucketIndex(buckets, granularity, today)
+                currentIndex = remember(buckets, today) {
+                    ProgressRanges.currentBucketIndex(buckets, Granularity.WEEK, today)
                 },
                 average = average,
+                trend = trend,
                 thickness = thickness,
                 spacing = (pitch - thickness).coerceAtLeast(1.dp),
                 modifier = Modifier
@@ -713,12 +740,58 @@ private fun FrequencyChartCard(
     }
 }
 
+/** Mon to Sun as dots, filled on workout days, today outlined, days ahead faded. */
 @Composable
-private fun FrequencyColumnChart(
+private fun DayStrip(days: List<Bucket>, today: Long, modifier: Modifier = Modifier) {
+    val dayFormat = remember { SimpleDateFormat("EEE", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") } }
+    val dateFormat = remember { SimpleDateFormat("d", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") } }
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        days.forEach { day ->
+            val date = Date(ExerciseChart.dayToUtcMillis(day.startDay))
+            val isFuture = day.startDay > today
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall),
+                modifier = Modifier.alpha(if (isFuture) 0.4f else 1f)
+            ) {
+                Text(
+                    text = dayFormat.format(date),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = if (day.count > 0) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    border = if (day.startDay == today) {
+                        BorderStroke(2.dp, MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else null,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = dateFormat.format(date),
+                            style = MaterialTheme.typography.labelLarge.tabularNumbers(),
+                            color = if (day.count > 0) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Weekly bars with the average dashed; with a [trend], the bars go faint behind a line of the
+ * moving average so the direction stands out.
+ */
+@Composable
+private fun WeeklyChart(
     buckets: List<Bucket>,
-    granularity: Granularity,
     currentIndex: Int,
     average: Double,
+    trend: List<Double?>?,
     thickness: Dp,
     spacing: Dp,
     modifier: Modifier = Modifier
@@ -730,17 +803,27 @@ private fun FrequencyColumnChart(
 
     val maxCount = buckets.maxOf { it.count }
     val yStep = if (maxCount <= 6) 1.0 else ceil(maxCount / 4.0)
-    val yMax = maxOf(if (granularity == Granularity.DAY) 1.0 else 3.0, ceil(maxOf(maxCount.toDouble(), average) / yStep) * yStep)
+    val yMax = maxOf(3.0, ceil(maxOf(maxCount.toDouble(), average) / yStep) * yStep)
 
-    val model = remember(buckets) {
-        CartesianChartModel(
-            ColumnCartesianLayerModel.build { series(x = buckets.indices.toList(), y = buckets.map { it.count }) }
+    // The trend line starts at the first finished week; Vico needs at least one point.
+    val trendPoints = remember(trend) {
+        trend?.mapIndexedNotNull { i, value -> value?.let { i to it } }?.takeIf { it.isNotEmpty() }
+    }
+    val model = remember(buckets, trendPoints) {
+        val columns = ColumnCartesianLayerModel.build { series(x = buckets.indices.toList(), y = buckets.map { it.count }) }
+        if (trendPoints == null) CartesianChartModel(columns)
+        else CartesianChartModel(
+            columns,
+            LineCartesianLayerModel.build { series(x = trendPoints.map { it.first }, y = trendPoints.map { it.second }) }
         )
     }
+    val barAlpha = if (trendPoints != null) 0.25f else 1f
     val barShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-    val doneBar = remember(barColor, thickness) { LineComponent(Fill(barColor), thickness = thickness, shape = barShape) }
-    val currentBar = remember(barColor, thickness) {
-        LineComponent(Fill(barColor.copy(alpha = 0.45f)), thickness = thickness, shape = barShape)
+    val doneBar = remember(barColor, thickness, barAlpha) {
+        LineComponent(Fill(barColor.copy(alpha = barAlpha)), thickness = thickness, shape = barShape)
+    }
+    val currentBar = remember(barColor, thickness, barAlpha) {
+        LineComponent(Fill(barColor.copy(alpha = 0.45f * barAlpha)), thickness = thickness, shape = barShape)
     }
     val current = currentIndex.toDouble()
     val columnProvider = remember(doneBar, currentBar, current) {
@@ -751,14 +834,13 @@ private fun FrequencyColumnChart(
             override fun getWidestSeriesColumn(seriesKey: Any, seriesIndex: Int, extraStore: ExtraStore) = doneBar
         }
     }
-    val spansYears = buckets.isNotEmpty() &&
-        Dashboard.monthOf(buckets.first().startDay) / 12 != Dashboard.monthOf(buckets.last().startDay) / 12
-    val pattern = when {
-        granularity != Granularity.MONTH -> "MMM d"
-        spansYears -> "MMM yy"
-        else -> "MMM"
-    }
-    val dateFormat = remember(pattern) {
+    val spansYears = Dashboard.monthOf(buckets.first().startDay) / 12 != Dashboard.monthOf(buckets.last().startDay) / 12
+    val dateFormat = remember(spansYears, trendPoints != null) {
+        val pattern = when {
+            trendPoints == null -> "MMM d"
+            spansYears -> "MMM yy"
+            else -> "MMM"
+        }
         SimpleDateFormat(pattern, Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") }
     }
     val xFormatter = remember(buckets, dateFormat) {
@@ -780,13 +862,29 @@ private fun FrequencyColumnChart(
     // About four labels, ending on the last bar.
     val labelSpacing = maxOf(1, ceil(buckets.size / 4.0).toInt())
     val labelOffset = buckets.lastIndex % labelSpacing
+    val rangeProvider = remember(yMax) { CartesianLayerRangeProvider.fixed(minY = 0.0, maxY = yMax) }
 
-    val chart = rememberCartesianChart(
-        rememberColumnCartesianLayer(
-            columnProvider = columnProvider,
-            groupSpacing = spacing,
-            rangeProvider = remember(yMax) { CartesianLayerRangeProvider.fixed(minY = 0.0, maxY = yMax) }
+    val columnLayer = rememberColumnCartesianLayer(
+        columnProvider = columnProvider,
+        groupSpacing = spacing,
+        rangeProvider = rangeProvider
+    )
+    val lineLayer = rememberLineCartesianLayer(
+        lineProvider = LineCartesianLayer.LineProvider.series(
+            LineCartesianLayer.rememberLine(
+                fill = remember(barColor) { LineCartesianLayer.LineFill.single(Fill(barColor)) },
+                stroke = LineCartesianLayer.LineStroke.Continuous(thickness = 3.dp),
+                areaFill = null,
+                interpolator = LineCartesianLayer.Interpolator.cubic()
+            )
         ),
+        // Match the bars' pitch, or the line's default spacing widens the chart and the
+        // content zoom shrinks the bars back to hairlines.
+        pointSpacing = thickness + spacing,
+        rangeProvider = rangeProvider
+    )
+    val chart = rememberCartesianChart(
+        *(if (trendPoints != null) arrayOf(columnLayer, lineLayer) else arrayOf(columnLayer)),
         startAxis = VerticalAxis.rememberStart(
             line = null,
             label = rememberAxisLabelComponent(style = labelStyle),
@@ -805,7 +903,7 @@ private fun FrequencyColumnChart(
                 HorizontalAxis.ItemPlacer.aligned(spacing = { labelSpacing }, offset = { labelOffset })
             }
         ),
-        decorations = if (average > 0) listOf(averageLine) else emptyList()
+        decorations = if (average > 0 && trendPoints == null) listOf(averageLine) else emptyList()
     )
     CartesianChartHost(
         chart = chart,
@@ -983,8 +1081,15 @@ private const val DAY = 86_400_000L
 /** About four months of three or four workouts a week, for the preview and screenshot tests. */
 internal fun sampleProgressWorkouts(now: Long): List<WorkoutTotals> {
     val pattern = listOf(0, 2, 4, 5) // days back within each week, varied below
-    return (0 until 18).flatMap { week ->
-        pattern.filterIndexed { i, _ -> (week + i) % 5 != 0 && !(week == 7) }.map { offset ->
+    // Ten months back, sparser further back so the long-range trend has a shape.
+    return (0 until 44).flatMap { week ->
+        pattern.filterIndexed { i, _ ->
+            when {
+                week < 18 -> (week + i) % 5 != 0 && week != 7
+                week < 30 -> (week + i) % 3 != 0 && i != 3
+                else -> i == 0 || (i == 1 && week % 3 == 0)
+            }
+        }.map { offset ->
             val start = now - (week * 7L + offset + 1) * DAY - 5 * 3_600_000L
             WorkoutTotals(
                 workoutId = week * 10 + offset,
