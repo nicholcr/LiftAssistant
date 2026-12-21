@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,10 +34,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
@@ -43,10 +50,7 @@ import com.example.liftassistant.settings.Settings
 import com.example.liftassistant.settings.ThemeMode
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
-import com.example.liftassistant.ui.theme.Cream
-import com.example.liftassistant.ui.theme.Gold
-import com.example.liftassistant.ui.theme.Midnight
-import com.example.liftassistant.ui.theme.Navy
+import com.example.liftassistant.ui.theme.AppPalette
 import com.example.liftassistant.ui.theme.Spacing
 import com.example.liftassistant.ui.theme.supportsWallpaperColors
 
@@ -143,12 +147,10 @@ internal fun SettingsContent(
             modifier = Modifier.padding(start = Spacing.medium, end = Spacing.medium, top = Spacing.large, bottom = Spacing.extraSmall)
         )
         Column(Modifier.selectableGroup()) {
-            ColorChoiceRow(
-                title = stringResource(R.string.settings_colors_brand),
-                description = stringResource(R.string.settings_colors_brand_description),
-                selected = settings.colorScheme == ColorSchemeChoice.BRAND,
-                onClick = { onColorSchemeChange(ColorSchemeChoice.BRAND) },
-                swatches = listOf(Midnight, Navy, Gold, Cream)
+            PaletteGrid(
+                selected = settings.colorScheme,
+                onSelect = onColorSchemeChange,
+                modifier = Modifier.padding(horizontal = Spacing.medium, vertical = Spacing.small)
             )
             ColorChoiceRow(
                 title = stringResource(R.string.settings_colors_wallpaper),
@@ -160,6 +162,101 @@ internal fun SettingsContent(
                 enabled = wallpaperColorsAvailable,
                 onClick = { onColorSchemeChange(ColorSchemeChoice.WALLPAPER) }
             )
+        }
+    }
+}
+
+/** The app's palettes as two columns of tiles, each previewed in the current light or dark mode. */
+@Composable
+private fun PaletteGrid(
+    selected: ColorSchemeChoice,
+    onSelect: (ColorSchemeChoice) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+        AppPalette.entries.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+                row.forEach { palette ->
+                    PaletteTile(
+                        palette = palette,
+                        darkTheme = darkTheme,
+                        selected = selected == palette.choice,
+                        onClick = { onSelect(palette.choice) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** A palette's name and colors on its own background: a small preview of the app in it. */
+@Composable
+private fun PaletteTile(
+    palette: AppPalette,
+    darkTheme: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scheme = palette.colors(darkTheme)
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = scheme.surface,
+        border = if (selected) BorderStroke(3.dp, MaterialTheme.colorScheme.primary)
+        else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Spacing.small),
+            modifier = Modifier.padding(Spacing.listGap)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(palette.nameRes),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = scheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = scheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = scheme.surfaceContainerHighest,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.extraSmall),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(Spacing.small)
+                ) {
+                    palette.swatches.forEach { color ->
+                        Surface(
+                            shape = CircleShape,
+                            color = color,
+                            border = BorderStroke(1.dp, scheme.outlineVariant),
+                            modifier = Modifier.size(16.dp)
+                        ) { Box(Modifier) }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.primary,
+                        modifier = Modifier.size(width = 28.dp, height = 16.dp)
+                    ) { Box(Modifier) }
+                }
+            }
         }
     }
 }
@@ -180,28 +277,11 @@ private fun ColorChoiceRow(
     description: String,
     selected: Boolean,
     onClick: () -> Unit,
-    enabled: Boolean = true,
-    swatches: List<Color> = emptyList()
+    enabled: Boolean = true
 ) {
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                Text(description)
-                if (swatches.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.extraSmall)) {
-                        swatches.forEach { color ->
-                            Surface(
-                                shape = CircleShape,
-                                color = color,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                modifier = Modifier.size(20.dp)
-                            ) { Box(Modifier) }
-                        }
-                    }
-                }
-            }
-        },
+        supportingContent = { Text(description) },
         leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.selectable(
