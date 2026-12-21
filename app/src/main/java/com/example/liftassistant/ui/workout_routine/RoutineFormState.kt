@@ -4,6 +4,7 @@ import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.RoutineSlot
 import com.example.liftassistant.data.RoutineSlotWithCategories
+import com.example.liftassistant.data.SetScheme
 
 enum class SlotType { Fixed, Flexible }
 
@@ -45,11 +46,21 @@ fun RoutineSlotFormState.toRoutineSlot(routineId: Int): RoutineSlotWithCategorie
  * one, with slot orders renumbered and validity recomputed.
  */
 object RoutineFormReducer {
+    val DEFAULT_SCHEME: String = SetScheme.format(listOf(SetScheme.DEFAULT_GROUP))
+
     fun updateName(state: RoutineFormState, name: String): RoutineFormState =
         state.copy(name = name).revalidated()
 
-    fun addSlot(state: RoutineFormState): RoutineFormState =
-        state.copy(slots = state.slots + RoutineSlotFormState(order = state.slots.size)).revalidated()
+    fun addSlot(state: RoutineFormState, slot: RoutineSlotFormState = RoutineSlotFormState()): RoutineFormState =
+        state.copy(slots = state.slots + slot.copy(order = state.slots.size)).revalidated()
+
+    /** Adds a fixed slot for [exercise] at the end, with the default set scheme. */
+    fun addExercise(state: RoutineFormState, exercise: Exercise): RoutineFormState =
+        addSlot(state, RoutineSlotFormState(setScheme = DEFAULT_SCHEME, slotType = SlotType.Fixed, fixedExercise = exercise))
+
+    /** Adds an empty flexible slot at the end, with the default set scheme. */
+    fun addFlexibleSlot(state: RoutineFormState): RoutineFormState =
+        addSlot(state, RoutineSlotFormState(setScheme = DEFAULT_SCHEME, slotType = SlotType.Flexible))
 
     fun removeSlot(state: RoutineFormState, index: Int): RoutineFormState =
         state.copy(slots = state.slots.filterIndexed { i, _ -> i != index }.renumbered()).revalidated()
@@ -63,7 +74,7 @@ object RoutineFormReducer {
     }
 
     fun isSlotValid(slot: RoutineSlotFormState): Boolean {
-        if (slot.setScheme.isBlank()) return false
+        if (SetScheme.parseGroups(slot.setScheme).isEmpty()) return false
         return when (slot.slotType) {
             SlotType.Fixed -> slot.fixedExercise != null
             SlotType.Flexible -> slot.name.isNotBlank() && slot.tags.isNotEmpty()
