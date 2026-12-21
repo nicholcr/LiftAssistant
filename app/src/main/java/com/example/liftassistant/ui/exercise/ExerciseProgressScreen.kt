@@ -202,7 +202,8 @@ internal fun ExerciseProgressContent(
                 record = record,
                 isBodyweight = isBodyweight,
                 now = now,
-                shape = segmentShape(index, records.size)
+                shape = segmentShape(index, records.size),
+                onClick = { onSessionClick(record.workoutId) }
             )
         }
         if (uiState.repRecords.size > COLLAPSED_RECORD_COUNT) {
@@ -305,13 +306,17 @@ private fun SectionTitle(title: String, modifier: Modifier = Modifier, subtitle:
     }
 }
 
-/** "155 lb   × 12   Nov 3"; faded once a heavier weight has been done for as many reps. */
+/**
+ * "155 lb   × 12   Nov 3"; faded once a heavier weight has been done for as many reps. Tap to open
+ * the workout the record was set in, where a mistyped set can be corrected with Edit.
+ */
 @Composable
 private fun RepRecordRow(
     record: RepRecord,
     isBodyweight: Boolean,
     now: Long,
     shape: Shape,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -322,6 +327,7 @@ private fun RepRecordRow(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
+                .clickable(onClick = onClick)
                 .alpha(if (record.isBeaten) 0.5f else 1f)
                 .padding(horizontal = Spacing.medium, vertical = Spacing.small + Spacing.extraSmall)
         ) {
