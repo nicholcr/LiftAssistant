@@ -15,7 +15,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import com.example.liftassistant.settings.ColorSchemeChoice
 import com.example.liftassistant.settings.ThemeMode
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 
@@ -43,7 +42,7 @@ class MainActivity : ComponentActivity() {
             }
             LiftAssistantTheme(
                 darkTheme = darkTheme,
-                wallpaperColors = settings.colorScheme == ColorSchemeChoice.WALLPAPER
+                colors = settings.colorScheme
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.tools.screenshot.PreviewTest
+import com.example.liftassistant.settings.ColorSchemeChoice
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseStats
@@ -241,8 +242,11 @@ private val liveWorkoutState = PerformWorkoutUiState(
 )
 
 @Composable
-private fun LiveWorkoutScreen(dialog: @Composable () -> Unit = {}) {
-    LiftAssistantTheme {
+private fun LiveWorkoutScreen(
+    colors: ColorSchemeChoice = ColorSchemeChoice.BRAND,
+    dialog: @Composable () -> Unit = {}
+) {
+    LiftAssistantTheme(colors = colors) {
         Scaffold(
             topBar = {
                 LiveWorkoutTopBar(
@@ -285,6 +289,37 @@ private fun LiveWorkoutScreen(dialog: @Composable () -> Unit = {}) {
 fun LiveWorkoutScreenScreenshot() {
     LiveWorkoutScreen()
 }
+
+// The live workout in each of the other palettes (Gilded Eve is above).
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutBlueEclipseScreenshot() = LiveWorkoutScreen(ColorSchemeChoice.BLUE_ECLIPSE)
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutOceanTideScreenshot() = LiveWorkoutScreen(ColorSchemeChoice.OCEAN_TIDE)
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutEmeraldOdysseyScreenshot() = LiveWorkoutScreen(ColorSchemeChoice.EMERALD_ODYSSEY)
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutLushForestScreenshot() = LiveWorkoutScreen(ColorSchemeChoice.LUSH_FOREST)
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutChocolateTruffleScreenshot() = LiveWorkoutScreen(ColorSchemeChoice.CHOCOLATE_TRUFFLE)
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutNeonNoirScreenshot() = LiveWorkoutScreen(ColorSchemeChoice.NEON_NOIR)
 
 @PreviewTest
 @PhonePreviews

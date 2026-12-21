@@ -10,10 +10,21 @@ import kotlinx.coroutines.flow.asStateFlow
 /** Light or dark appearance. */
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
-/** Which colors the app uses. */
+/**
+ * Which colors the app uses: one of the app's palettes or the phone's wallpaper colors.
+ * The names are stored, so rename an entry only with a fallback for the old name.
+ */
 enum class ColorSchemeChoice {
     /** The app's own "Gilded Eve" palette. */
     BRAND,
+
+    // Palettes from Figma's "color combinations" article.
+    BLUE_ECLIPSE,
+    OCEAN_TIDE,
+    EMERALD_ODYSSEY,
+    LUSH_FOREST,
+    CHOCOLATE_TRUFFLE,
+    NEON_NOIR,
 
     /** Colors taken from the phone's wallpaper (Android 12 and later). */
     WALLPAPER

@@ -231,8 +231,13 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_colors">Colors</string>
-    <string name="settings_colors_brand">Gilded Eve</string>
-    <string name="settings_colors_brand_description">Navy, gold and cream: the app\'s own palette.</string>
+    <string name="palette_gilded_eve">Gilded Eve</string>
+    <string name="palette_blue_eclipse">Blue eclipse</string>
+    <string name="palette_ocean_tide">Ocean tide</string>
+    <string name="palette_emerald_odyssey">Emerald odyssey</string>
+    <string name="palette_lush_forest">Lush forest</string>
+    <string name="palette_chocolate_truffle">Chocolate truffle</string>
+    <string name="palette_neon_noir">Neon noir</string>
     <string name="settings_colors_wallpaper">Wallpaper colors</string>
     <string name="settings_colors_wallpaper_description">Match the colors of your phone\'s wallpaper.</string>
     <string name="settings_colors_wallpaper_unavailable">Needs Android 12 or later.</string>
