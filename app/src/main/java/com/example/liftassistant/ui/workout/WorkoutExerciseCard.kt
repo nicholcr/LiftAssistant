@@ -4,6 +4,12 @@ package com.example.liftassistant.ui.workout
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
@@ -449,7 +455,12 @@ private fun SetRow(
                 style = MaterialTheme.typography.titleLarge,
                 color = contentColor
             )
-            if (isNewPr) {
+            // The badge pops in the moment a set beats the PR (P-CARD-6).
+            AnimatedVisibility(
+                visible = isNewPr,
+                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) + fadeIn(),
+                exit = fadeOut()
+            ) {
                 Text(
                     text = stringResource(R.string.pr_badge),
                     style = MaterialTheme.typography.labelSmall,

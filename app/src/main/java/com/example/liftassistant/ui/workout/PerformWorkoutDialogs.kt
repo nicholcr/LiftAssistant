@@ -12,6 +12,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
@@ -136,8 +142,22 @@ private fun NewPrsPanel(prs: List<NewPr>, modifier: Modifier = Modifier) {
             .padding(Spacing.medium),
         verticalArrangement = Arrangement.spacedBy(Spacing.small)
     ) {
+        // The trophy bounces in once when the dialog opens (static in previews and screenshots).
+        val inPreview = LocalInspectionMode.current
+        val trophyScale = remember { Animatable(if (inPreview) 1f else 0.3f) }
+        LaunchedEffect(Unit) {
+            trophyScale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioHighBouncy, stiffness = Spring.StiffnessLow))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = record)
+            Icon(
+                imageVector = Icons.Default.EmojiEvents,
+                contentDescription = null,
+                tint = record,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = trophyScale.value
+                    scaleY = trophyScale.value
+                }
+            )
             Text(
                 text = stringResource(R.string.new_prs_title),
                 style = MaterialTheme.typography.titleMedium,
