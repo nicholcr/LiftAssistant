@@ -44,6 +44,9 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
   exercise has been used (database restrict rule, no handling). Routines: see R-RT-8.
 - R-EX-9: PR and latest weight are not editable by hand; they are computed (section 8).
   Today the edit form lets the user type them, and the workout screen overwrites them.
+- R-EX-10 (added 2026-12-21): The exercise list has a search box. It matches exercise names
+  and tag names, ignoring case. Every typed word must appear, in any order ("inc bench"
+  finds "Incline Bench Press"). Search combines with the tag filter (R-EX-2).
 
 ## 4. Categories
 
@@ -82,6 +85,10 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
 - R-RT-8 (decided): If a deleted exercise is used as a fixed slot, the delete dialog says
   how many routines use it. On confirm, those slots become flexible slots with the
   exercise's categories.
+- R-RT-9 (added 2026-12-21): The routine list has a search box with the same matching rules
+  as R-EX-10. It matches the routine's name, the exercises in its fixed slots and the names
+  of its flexible slots. A routine found through its contents shows which exercises or slots
+  matched ("Includes Bench Press").
 - **[Bug]** Saving a routine edit deletes and recreates every slot. Past and in-progress
   workouts lose their link to the slot, so they lose the set scheme shown and an
   unresolved flexible slot disappears from an in-progress workout. Fix with R-RT-6 and

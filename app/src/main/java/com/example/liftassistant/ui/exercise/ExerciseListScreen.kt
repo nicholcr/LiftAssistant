@@ -66,6 +66,8 @@ import com.example.liftassistant.data.ExerciseStats
 import com.example.liftassistant.data.ExerciseWithCategories
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
+import com.example.liftassistant.ui.search.ListSearch
+import com.example.liftassistant.ui.search.SearchField
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 
 object ExerciseListDestination : NavigationDestination {
@@ -86,6 +88,7 @@ fun ExerciseListScreen(
     val pendingDeletion by viewModel.pendingDeletion.collectAsState()
     var expandedExerciseId by rememberSaveable { mutableStateOf<Int?>(null) }
     var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -116,6 +119,11 @@ fun ExerciseListScreen(
             allCategories = uiState.allCategories,
             expandedExerciseId = expandedExerciseId,
             selectedCategoryId = selectedCategoryId,
+            searchQuery = searchQuery,
+            onSearchQueryChange = {
+                searchQuery = it
+                expandedExerciseId = null
+            },
             onCategoryFilterClick = { categoryId ->
                 selectedCategoryId = if (selectedCategoryId == categoryId) null else categoryId
                 expandedExerciseId = null
@@ -146,6 +154,8 @@ private fun ExerciseListBody(
     stats: Map<Int, ExerciseStats>,
     expandedExerciseId: Int?,
     selectedCategoryId: Int?,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
     onCategoryFilterClick: (Int) -> Unit,
     onCardClick: (Int) -> Unit,
     onEditClick: (Int) -> Unit,
@@ -153,25 +163,30 @@ private fun ExerciseListBody(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-    val filteredExercises = remember(exerciseList, selectedCategoryId) {
-        if (selectedCategoryId == null) exerciseList
-        else exerciseList.filter { ewc ->
-            ewc.categories.any { it.id == selectedCategoryId }
-        }
+    val filteredExercises = remember(exerciseList, selectedCategoryId, searchQuery) {
+        ListSearch.filterExercises(exerciseList, searchQuery, selectedCategoryId)
     }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
     ) {
+        SearchField(
+            query = searchQuery,
+            onQueryChange = onSearchQueryChange,
+            placeholder = stringResource(R.string.search_exercises),
+            modifier = Modifier.padding(
+                start = dimensionResource(R.dimen.padding_medium),
+                end = dimensionResource(R.dimen.padding_medium),
+                top = contentPadding.calculateTopPadding(),
+                bottom = dimensionResource(R.dimen.padding_small)
+            )
+        )
         if (allCategories.isNotEmpty()) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = dimensionResource(R.dimen.padding_medium)),
                 horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
-                modifier = Modifier.padding(
-                    top = contentPadding.calculateTopPadding(),
-                    bottom = dimensionResource(R.dimen.padding_small)
-                )
+                modifier = Modifier.padding(bottom = dimensionResource(R.dimen.padding_small))
             ) {
                 items(items = allCategories, key = { it.id }) { category ->
                     FilterChip(
@@ -186,8 +201,11 @@ private fun ExerciseListBody(
         if (filteredExercises.isEmpty()) {
             Text(
                 text = stringResource(
-                    if (selectedCategoryId != null) R.string.empty_filtered_exercise_list
-                    else R.string.empty_exercise_list
+                    when {
+                        searchQuery.isNotBlank() -> R.string.empty_searched_exercise_list
+                        selectedCategoryId != null -> R.string.empty_filtered_exercise_list
+                        else -> R.string.empty_exercise_list
+                    }
                 ),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleLarge,
@@ -195,11 +213,7 @@ private fun ExerciseListBody(
             )
         } else {
             LazyColumn(
-                contentPadding = if (allCategories.isNotEmpty()) {
-                    PaddingValues(bottom = contentPadding.calculateBottomPadding())
-                } else {
-                    contentPadding
-                },
+                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
                 modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_small))
             ) {
                 items(items = filteredExercises, key = { it.exercise.id }) { exerciseWithCategories ->
@@ -439,6 +453,8 @@ private fun ExerciseListEmptyPreview() {
             allCategories = emptyList(),
             expandedExerciseId = null,
             selectedCategoryId = null,
+            searchQuery = "",
+            onSearchQueryChange = {},
             onCategoryFilterClick = {},
             onCardClick = {},
             onEditClick = {},
@@ -473,6 +489,8 @@ private fun ExerciseListCollapsedPreview() {
             ),
             expandedExerciseId = null,
             selectedCategoryId = null,
+            searchQuery = "",
+            onSearchQueryChange = {},
             onCategoryFilterClick = {},
             onCardClick = {},
             onEditClick = {},
@@ -507,6 +525,8 @@ private fun ExerciseListExpandedPreview() {
             ),
             expandedExerciseId = 1,
             selectedCategoryId = null,
+            searchQuery = "",
+            onSearchQueryChange = {},
             onCategoryFilterClick = {},
             onCardClick = {},
             onEditClick = {},
@@ -541,6 +561,8 @@ private fun ExerciseListFilteredPreview() {
             ),
             expandedExerciseId = null,
             selectedCategoryId = 1,
+            searchQuery = "",
+            onSearchQueryChange = {},
             onCategoryFilterClick = {},
             onCardClick = {},
             onEditClick = {},

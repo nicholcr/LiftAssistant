@@ -33,6 +33,11 @@
     <string name="categories">Tags</string>
     <string name="save">Save</string>
     <string name="search_exercises">Search exercises…</string>
+    <string name="search_routines">Search routines or exercises…</string>
+    <string name="clear_search">Clear search</string>
+    <string name="empty_searched_exercise_list">No exercises match your search.</string>
+    <string name="empty_searched_routine_list">No routines match your search.</string>
+    <string name="routine_search_includes">Includes %1$s</string>
     <string name="create_and_add_new_exercise">Create and add new exercise</string>
     <string name="create_and_add_exercise">Create and add "%s"</string>
     <string name="new_exercise">New exercise</string>

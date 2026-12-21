@@ -2,11 +2,12 @@ package com.example.liftassistant.ui.workout_routine
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.liftassistant.data.RoutineSearchTerm
 import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.repos.WorkoutRoutineRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -19,8 +20,10 @@ class WorkoutRoutineListViewModel(
     }
 
     val uiState: StateFlow<WorkoutRoutineListUiState> =
-        workoutRoutineRepository.getAllWorkoutRoutineStream()
-            .map { WorkoutRoutineListUiState(it) }
+        combine(
+            workoutRoutineRepository.getAllWorkoutRoutineStream(),
+            workoutRoutineRepository.getRoutineSearchTermsStream()
+        ) { routines, terms -> WorkoutRoutineListUiState(routines, terms) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(TIMEOUT_MILLIS),
@@ -35,5 +38,7 @@ class WorkoutRoutineListViewModel(
 }
 
 data class WorkoutRoutineListUiState(
-    val workoutRoutineList: List<WorkoutRoutine> = emptyList()
+    val workoutRoutineList: List<WorkoutRoutine> = emptyList(),
+    /** Exercise and slot names in each routine, so search can find a routine by its contents. */
+    val searchTerms: List<RoutineSearchTerm> = emptyList()
 )
