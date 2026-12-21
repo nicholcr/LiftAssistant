@@ -279,7 +279,7 @@ fun PerformWorkoutScreen(
 }
 
 @Composable
-private fun PerformWorkoutContent(
+internal fun PerformWorkoutContent(
     uiState: PerformWorkoutUiState,
     onAddSet: (Int) -> Unit,
     onUpdateSet: (WorkoutSet) -> Unit,

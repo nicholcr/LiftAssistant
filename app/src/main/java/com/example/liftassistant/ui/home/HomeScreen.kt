@@ -123,7 +123,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeBody(
+internal fun HomeBody(
     workoutList: List<Workout>,
     onWorkoutClick: (Int) -> Unit,
     modifier: Modifier = Modifier,

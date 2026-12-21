@@ -38,6 +38,19 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        // Renders the @PreviewTest previews in src/screenshotTest to PNGs on the JVM (no device):
+        //   ./gradlew updateDebugScreenshotTestDefaultTestSuite   records reference images
+        //   ./gradlew testDebugScreenshotTestDefaultTestSuite     compares against them
+        screenshotTests.create("screenshotTest") {
+            engineVersion = libs.versions.screenshot.get()
+            targetVariants.add("debug")
+            dependencies {
+                implementation(libs.androidx.compose.ui.tooling)
+                implementation(libs.screenshot.validation.api)
+            }
+        }
+    }
     sourceSets {
         // MigrationTestHelper reads the exported Room schemas from the test APK's assets.
         getByName("androidTest").assets.directories.add("$projectDir/schemas")
@@ -63,6 +76,7 @@ dependencies {
     }
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)

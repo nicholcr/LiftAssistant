@@ -148,7 +148,7 @@ fun ExerciseListScreen(
 }
 
 @Composable
-private fun ExerciseListBody(
+internal fun ExerciseListBody(
     exerciseList: List<ExerciseWithCategories>,
     allCategories: List<Category>,
     stats: Map<Int, ExerciseStats>,

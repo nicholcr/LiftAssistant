@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.LiftAssistant" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Window theme behind Compose. Its background matches the Compose surface so there is no
+         flash of a different color while the first frame draws. -->
+    <style name="Theme.LiftAssistant" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/surface_light</item>
+    </style>
+
+    <!-- Launch theme: brand splash screen (androidx.core:core-splashscreen), then Theme.LiftAssistant. -->
+    <style name="Theme.LiftAssistant.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/brand_midnight</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.LiftAssistant</item>
+    </style>
 </resources>

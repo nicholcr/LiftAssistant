@@ -1,0 +1,293 @@
+package com.example.liftassistant
+
+import android.content.res.Configuration.UI_MODE_NIGHT_NO
+import android.content.res.Configuration.UI_MODE_NIGHT_YES
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.tooling.preview.Preview
+import com.android.tools.screenshot.PreviewTest
+import com.example.liftassistant.data.Category
+import com.example.liftassistant.data.Exercise
+import com.example.liftassistant.data.ExerciseStats
+import com.example.liftassistant.data.ExerciseWithCategories
+import com.example.liftassistant.data.RoutineSearchTerm
+import com.example.liftassistant.data.Workout
+import com.example.liftassistant.data.WorkoutExercise
+import com.example.liftassistant.data.WorkoutRoutine
+import com.example.liftassistant.data.WorkoutSet
+import com.example.liftassistant.ui.exercise.ExerciseListBody
+import com.example.liftassistant.ui.home.HomeBody
+import com.example.liftassistant.ui.navigation.bottomNavItems
+import com.example.liftassistant.ui.theme.LiftAssistantTheme
+import com.example.liftassistant.ui.workout.PerformWorkoutContent
+import com.example.liftassistant.ui.workout.PerformWorkoutUiState
+import com.example.liftassistant.ui.workout.WorkoutExerciseItem
+import com.example.liftassistant.ui.workout.WorkoutSummaryContent
+import com.example.liftassistant.ui.workout.WorkoutSummaryExerciseItem
+import com.example.liftassistant.ui.workout.WorkoutSummaryUiState
+import com.example.liftassistant.ui.workout_routine.WorkoutRoutineListBody
+import java.util.Date
+
+/*
+ * Whole-screen screenshots in light and dark mode, rendered on the JVM so UI changes can be
+ * reviewed without a device. The screens' Scaffolds need ViewModels, so each preview rebuilds
+ * the screen's top bar, FAB and bottom bar around its real body composable with sample data.
+ *
+ * Record:  ./gradlew :app:updateDebugScreenshotTestDefaultTestSuite
+ * Verify:  ./gradlew :app:testDebugScreenshotTestDefaultTestSuite
+ */
+
+@Preview(name = "Light", device = "id:pixel_9", showSystemUi = true, uiMode = UI_MODE_NIGHT_NO)
+@Preview(name = "Dark", device = "id:pixel_9", showSystemUi = true, uiMode = UI_MODE_NIGHT_YES)
+annotation class PhonePreviews
+
+private const val HOUR = 3_600_000L
+private const val DAY = 24 * HOUR
+private val now = Date(1_766_300_000_000L) // fixed, so renders don't change from day to day
+
+@Composable
+private fun BottomBar(selected: Int) {
+    NavigationBar {
+        bottomNavItems.forEachIndexed { index, item ->
+            NavigationBarItem(
+                selected = index == selected,
+                onClick = {},
+                icon = { Icon(item.icon, contentDescription = null) },
+                label = { Text(stringResource(item.titleRes)) }
+            )
+        }
+    }
+}
+
+// ---- History (home) ----
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun HistoryScreenScreenshot() {
+    val workouts = listOf(
+        Workout(1, "Upper A", Date(now.time - 2 * HOUR), Date(now.time - HOUR + 12 * 60_000)),
+        Workout(2, "Legs A", Date(now.time - 2 * DAY), Date(now.time - 2 * DAY + 70 * 60_000)),
+        Workout(3, "Pull Day", Date(now.time - 4 * DAY), Date(now.time - 4 * DAY + 55 * 60_000)),
+        Workout(4, "Upper B", Date(now.time - 6 * DAY), Date(now.time - 6 * DAY + 62 * 60_000)),
+        Workout(5, "Legs B", Date(now.time - 8 * DAY), Date(now.time - 8 * DAY + 48 * 60_000)),
+    )
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.app_name), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 0) },
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = {},
+                    icon = { Icon(Icons.Default.FitnessCenter, contentDescription = null) },
+                    text = { Text(stringResource(R.string.start_workout)) }
+                )
+            }
+        ) { padding ->
+            HomeBody(workoutList = workouts, onWorkoutClick = {}, modifier = Modifier.fillMaxSize(), contentPadding = padding)
+        }
+    }
+}
+
+// ---- Live workout ----
+
+private fun set(id: Int, weId: Int, order: Int, reps: Int, weight: Float, done: Boolean, amrap: Boolean = false) =
+    WorkoutSet(
+        id = id, workoutExerciseId = weId, order = order, reps = reps, weight = weight,
+        isAmrap = amrap, completedAt = if (done) now else null, targetReps = 8, targetRepsMax = 12
+    )
+
+private val liveWorkoutState = PerformWorkoutUiState(
+    workout = Workout(id = 1, name = "Upper A", date = Date(now.time - 35 * 60_000)),
+    exerciseItems = listOf(
+        WorkoutExerciseItem(
+            workoutExercise = WorkoutExercise(id = 1, workoutId = 1, exerciseId = 1, order = 0),
+            exercise = Exercise(id = 1, name = "Bench Press"),
+            categories = listOf("Chest", "Push"),
+            stats = ExerciseStats(exerciseId = 1, prWeight = 195f, latestWeight = 185f),
+            setScheme = "3x8-12",
+            sets = listOf(
+                set(1, 1, 0, 12, 185f, done = true),
+                set(2, 1, 1, 10, 185f, done = true),
+                set(3, 1, 2, 0, 0f, done = false),
+            ),
+            lastTime = listOf(
+                set(11, 9, 0, 12, 180f, done = true),
+                set(12, 9, 1, 12, 180f, done = true),
+                set(13, 9, 2, 11, 180f, done = true),
+            )
+        ),
+        WorkoutExerciseItem(
+            workoutExercise = WorkoutExercise(id = 2, workoutId = 1, exerciseId = 2, order = 1),
+            exercise = Exercise(id = 2, name = "Pull-up", isBodyweight = true),
+            categories = listOf("Back", "Pull"),
+            stats = ExerciseStats(exerciseId = 2, prWeight = 25f, latestWeight = 20f),
+            setScheme = "3x6-10",
+            sets = listOf(
+                set(4, 2, 0, 0, 0f, done = false),
+                set(5, 2, 1, 0, 0f, done = false),
+                set(6, 2, 2, 0, 0f, done = false),
+            ),
+            lastTime = listOf(
+                set(14, 8, 0, 8, 20f, done = true),
+                set(15, 8, 1, 7, 20f, done = true),
+                set(16, 8, 2, 6, 20f, done = true),
+            )
+        ),
+    )
+)
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutScreenScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = "Upper A", canNavigateBack = true) },
+            floatingActionButton = {
+                FloatingActionButton(onClick = {}) { Icon(Icons.Default.Timer, contentDescription = null) }
+            }
+        ) { padding ->
+            PerformWorkoutContent(
+                uiState = liveWorkoutState,
+                onAddSet = {}, onUpdateSet = {}, onToggleComplete = {}, onDeleteSet = {},
+                onReplace = {}, onRemove = {}, onSkipSlot = {}, onReorder = { _, _ -> },
+                onResolveSlot = { _, _ -> },
+                contentPadding = padding,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+// ---- Exercises ----
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ExercisesScreenScreenshot() {
+    val chest = Category(1, "Chest", isBuiltIn = true)
+    val back = Category(2, "Back", isBuiltIn = true)
+    val legs = Category(3, "Legs", isBuiltIn = true)
+    val push = Category(4, "Push")
+    val pull = Category(5, "Pull")
+    val exercises = listOf(
+        ExerciseWithCategories(Exercise(1, "Bench Press"), listOf(chest, push)),
+        ExerciseWithCategories(Exercise(2, "Pull-up", isBodyweight = true), listOf(back, pull)),
+        ExerciseWithCategories(Exercise(3, "Back Squat"), listOf(legs)),
+        ExerciseWithCategories(Exercise(4, "Barbell Row"), listOf(back, pull)),
+        ExerciseWithCategories(Exercise(5, "Incline Dumbbell Press"), listOf(chest, push)),
+        ExerciseWithCategories(Exercise(6, "Romanian Deadlift"), listOf(legs)),
+    )
+    val stats = mapOf(
+        1 to ExerciseStats(1, 195f, 185f),
+        2 to ExerciseStats(2, 25f, 20f),
+        3 to ExerciseStats(3, 275f, 265f),
+        4 to ExerciseStats(4, 165f, 155f),
+        5 to ExerciseStats(5, 70f, 65f),
+    )
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.exercise_list_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 1) },
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = {},
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.add_exercise)) }
+                )
+            }
+        ) { padding ->
+            ExerciseListBody(
+                exerciseList = exercises,
+                allCategories = listOf(chest, back, legs, push, pull),
+                stats = stats,
+                expandedExerciseId = 1,
+                selectedCategoryId = null,
+                searchQuery = "",
+                onSearchQueryChange = {}, onCategoryFilterClick = {}, onCardClick = {},
+                onEditClick = {}, onDeleteClick = {},
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding
+            )
+        }
+    }
+}
+
+// ---- Routines ----
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun RoutinesScreenScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.workout_routine_list_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 2) },
+            floatingActionButton = {
+                ExtendedFloatingActionButton(
+                    onClick = {},
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.add_routine)) }
+                )
+            }
+        ) { padding ->
+            WorkoutRoutineListBody(
+                routineList = listOf(
+                    WorkoutRoutine(1, "Upper A"), WorkoutRoutine(2, "Lower A"),
+                    WorkoutRoutine(3, "Upper B"), WorkoutRoutine(4, "Lower B"),
+                ),
+                searchTerms = emptyList<RoutineSearchTerm>(),
+                searchQuery = "",
+                onSearchQueryChange = {}, onRoutineClick = {}, onEditClick = {}, onDeleteClick = {},
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding
+            )
+        }
+    }
+}
+
+// ---- Finished workout summary ----
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun WorkoutSummaryScreenScreenshot() {
+    val workout = Workout(1, "Upper A", Date(now.time - 2 * HOUR), Date(now.time - HOUR + 12 * 60_000))
+    val state = WorkoutSummaryUiState(
+        workout = workout,
+        isLoading = false,
+        exerciseItems = listOf(
+            WorkoutSummaryExerciseItem(
+                WorkoutExercise(id = 1, workoutId = 1, exerciseId = 1, order = 0),
+                Exercise(1, "Bench Press"),
+                listOf(set(1, 1, 0, 12, 185f, true), set(2, 1, 1, 10, 185f, true), set(3, 1, 2, 9, 185f, true))
+            ),
+            WorkoutSummaryExerciseItem(
+                WorkoutExercise(id = 2, workoutId = 1, exerciseId = 2, order = 1),
+                Exercise(2, "Pull-up", isBodyweight = true),
+                listOf(set(4, 2, 0, 9, 20f, true), set(5, 2, 1, 8, 20f, true), set(6, 2, 2, 7, 20f, true))
+            ),
+        )
+    )
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = workout.name, canNavigateBack = true) }
+        ) { padding ->
+            WorkoutSummaryContent(uiState = state, contentPadding = padding, modifier = Modifier.fillMaxSize())
+        }
+    }
+}

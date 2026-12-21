@@ -136,7 +136,7 @@ fun WorkoutSummaryScreen(
 }
 
 @Composable
-private fun WorkoutSummaryContent(
+internal fun WorkoutSummaryContent(
     uiState: WorkoutSummaryUiState,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier
