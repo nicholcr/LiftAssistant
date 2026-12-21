@@ -44,6 +44,8 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.settings.SettingsScreen
+import com.example.liftassistant.ui.settings.SettingsDestination
 import com.example.liftassistant.ui.theme.Spacing
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.ui.AppViewModelProvider
@@ -79,29 +81,35 @@ fun LiftAssistantNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    val showBanner = homeUiState.inProgressWorkout != null &&
-            currentRoute != PerformWorkoutDestination.route &&
-            currentRoute != PerformWorkoutDestination.routeWithArgs &&
-            currentRoute != PerformWorkoutDestination.routeWithRoutineArg
+    // Full-screen tasks (a live workout, a form, settings) hide the bottom bar, so they get the
+    // whole screen and can't be left by tapping a tab by accident.
+    val showBottomBar = currentRoute !in fullScreenRoutes
+    val showBanner = homeUiState.inProgressWorkout != null && showBottomBar
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            Column {
-                ActiveWorkoutBanner(
-                    inProgressWorkout = if (showBanner) homeUiState.inProgressWorkout else null,
-                    onBannerClick = {
-                        homeUiState.inProgressWorkout?.let { workout ->
-                            navController.navigate(
-                                "${PerformWorkoutDestination.route}/${workout.id}"
-                            ) {
-                                launchSingleTop = true
-                                restoreState = false
+            AnimatedVisibility(
+                visible = showBottomBar,
+                enter = expandVertically(expandFrom = Alignment.Top),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top)
+            ) {
+                Column {
+                    ActiveWorkoutBanner(
+                        inProgressWorkout = if (showBanner) homeUiState.inProgressWorkout else null,
+                        onBannerClick = {
+                            homeUiState.inProgressWorkout?.let { workout ->
+                                navController.navigate(
+                                    "${PerformWorkoutDestination.route}/${workout.id}"
+                                ) {
+                                    launchSingleTop = true
+                                    restoreState = false
+                                }
                             }
                         }
-                    }
-                )
-                LiftAssistantBottomNavBar(navController = navController)
+                    )
+                    LiftAssistantBottomNavBar(navController = navController)
+                }
             }
         }
     ) { innerPadding ->
@@ -132,6 +140,9 @@ fun LiftAssistantNavHost(
                             navController.navigate(
                                 "${WorkoutSummaryDestination.route}/$workoutId"
                             )
+                        },
+                        navigateToSettings = {
+                            navController.navigate(SettingsDestination.route)
                         }
                     )
                 }
@@ -243,6 +254,9 @@ fun LiftAssistantNavHost(
                 }
             }
 
+            composable(route = SettingsDestination.route) {
+                SettingsScreen(onNavigateUp = { navController.navigateUp() })
+            }
             composable(route = PerformWorkoutDestination.route) {
                 PerformWorkoutScreen(
                     navigateBack = { navController.popBackStack() },
@@ -392,3 +406,15 @@ private fun ActiveWorkoutBanner(
         }
     }
 }
+
+/** Routes that take the whole screen: the bottom bar and the resume banner are hidden there. */
+private val fullScreenRoutes = setOf(
+    PerformWorkoutDestination.route,
+    PerformWorkoutDestination.routeWithArgs,
+    PerformWorkoutDestination.routeWithRoutineArg,
+    AddExerciseDestination.route,
+    EditExerciseDestination.routeWithArgs,
+    AddWorkoutRoutineDestination.route,
+    EditWorkoutRoutineDestination.routeWithArgs,
+    SettingsDestination.route,
+)

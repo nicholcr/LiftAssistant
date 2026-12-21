@@ -10,6 +10,7 @@ import com.example.liftassistant.LiftAssistantApplication
 import com.example.liftassistant.ui.exercise.ExerciseFormViewModel
 import com.example.liftassistant.ui.exercise.ExerciseListViewModel
 import com.example.liftassistant.ui.home.HomeViewModel
+import com.example.liftassistant.ui.settings.SettingsViewModel
 import com.example.liftassistant.ui.workout.PerformWorkoutViewModel
 import com.example.liftassistant.ui.workout.WorkoutSummaryViewModel
 import com.example.liftassistant.ui.workout_routine.WorkoutRoutineListViewModel
@@ -18,6 +19,11 @@ import com.example.liftassistant.ui.workout_routine.RoutineFormViewModel
 
 object AppViewModelProvider {
     val Factory = viewModelFactory {
+
+        // Settings
+        initializer {
+            SettingsViewModel(liftAssistantApplication().container.settings)
+        }
 
         // Home
         initializer {
@@ -87,7 +93,11 @@ object AppViewModelProvider {
                 liftAssistantApplication().container.reorderWorkoutExercises,
                 liftAssistantApplication().container.endWorkout,
                 liftAssistantApplication().container.updateWorkoutDetails,
-                this.createSavedStateHandle()
+                this.createSavedStateHandle(),
+                onLiveSetCompleted = {
+                    val container = liftAssistantApplication().container
+                    if (container.settings.settings.value.autoStartRestTimer) container.restTimer.start()
+                }
             )
         }
         initializer {
