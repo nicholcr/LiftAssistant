@@ -3,13 +3,34 @@
 package com.example.liftassistant.ui.workout
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.border
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingFlat
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.key
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import com.example.liftassistant.ui.theme.tabularNumbers
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,12 +42,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,6 +81,12 @@ import com.example.liftassistant.domain.workout.Recommendation
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 import com.example.liftassistant.ui.theme.extendedColors
 
+/** Each set row is at least this tall, so its fields and ✓ are comfortable mid-workout. */
+private val SetRowHeight = 52.dp
+private val SetColumnWidth = 32.dp
+private val LastTimeColumnWidth = 64.dp
+private val CompleteColumnWidth = 48.dp
+
 @Composable
 internal fun WorkoutExerciseCard(
     exerciseItem: WorkoutExerciseItem,
@@ -74,9 +99,11 @@ internal fun WorkoutExerciseCard(
     onReplace: () -> Unit = {},
     onRemove: () -> Unit = {}
 ) {
+    val containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
     Card(
         modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
         Column {
             ExerciseCardHeader(
@@ -85,20 +112,22 @@ internal fun WorkoutExerciseCard(
                 onReplace = onReplace,
                 onRemove = onRemove
             )
-            HorizontalDivider()
             ExerciseCardSetRows(
                 exerciseItem = exerciseItem,
+                rowColor = containerColor,
                 onUpdateSet = onUpdateSet,
                 onToggleComplete = onToggleComplete,
                 onDeleteSet = onDeleteSet
             )
-            HorizontalDivider()
             ExerciseCardFooter(onAddSet = onAddSet)
         }
     }
 }
 
-/** Name and PR on top; set scheme and the recommendation below (§6.1). */
+/**
+ * Name with the menu and drag handle; set scheme and PR below it; the recommendation on its own
+ * line (§6.1), since it is the one thing to read before the first set.
+ */
 @Composable
 private fun ExerciseCardHeader(
     exerciseItem: WorkoutExerciseItem,
@@ -108,60 +137,78 @@ private fun ExerciseCardHeader(
     modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(Spacing.medium),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(start = Spacing.medium, end = Spacing.extraSmall, top = Spacing.extraSmall)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = exerciseItem.exercise.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f)
-                )
-                exerciseItem.stats?.let { stats ->
-                    Text(
-                        text = stringResource(R.string.card_pr, ExerciseCardRules.formatWeight(stats.prWeight)),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = exerciseItem.exercise.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.exercise_options),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.replace_exercise)) },
+                        leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null) },
+                        onClick = { showMenu = false; onReplace() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.remove_exercise)) },
+                        leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                        onClick = { showMenu = false; onRemove() }
                     )
                 }
             }
+            Box(
+                modifier = Modifier.size(Spacing.minTouchTarget),
+                contentAlignment = Alignment.Center
+            ) { dragHandle() }
+        }
+        val scheme = exerciseItem.setScheme
+        val stats = exerciseItem.stats
+        if (scheme != null || stats != null) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(Spacing.medium),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(end = Spacing.medium)
             ) {
-                exerciseItem.setScheme?.let { scheme ->
+                scheme?.let {
                     Text(
-                        text = scheme,
-                        style = MaterialTheme.typography.bodySmall,
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                exerciseItem.recommendation?.let { RecommendationLabel(it) }
+                if (scheme != null && stats != null) {
+                    Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                stats?.let {
+                    Text(
+                        text = stringResource(R.string.card_pr, ExerciseCardRules.formatWeight(it.prWeight)),
+                        style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
-        Box {
-            IconButton(onClick = { showMenu = true }) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = stringResource(R.string.exercise_options)
-                )
-            }
-            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.replace_exercise)) },
-                    onClick = { showMenu = false; onReplace() }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.remove_exercise)) },
-                    onClick = { showMenu = false; onRemove() }
-                )
-            }
+        exerciseItem.recommendation?.let {
+            RecommendationLabel(
+                recommendation = it,
+                modifier = Modifier.padding(top = Spacing.small, end = Spacing.medium)
+            )
         }
-        dragHandle()
     }
 }
 
@@ -169,49 +216,58 @@ private fun ExerciseCardHeader(
 @Composable
 private fun RecommendationLabel(recommendation: Recommendation, modifier: Modifier = Modifier) {
     val isAssisted = recommendation.referenceWeight < 0f
-    val (symbol, textRes, color) = when (recommendation.direction) {
+    val (icon, textRes, color) = when (recommendation.direction) {
         Direction.INCREASE -> Triple(
-            "▲",
+            Icons.AutoMirrored.Filled.TrendingUp,
             if (isAssisted) R.string.recommend_less_assistance else R.string.recommend_increase,
             MaterialTheme.extendedColors.success
         )
-        Direction.STAY -> Triple("●", R.string.recommend_stay, MaterialTheme.colorScheme.onSurfaceVariant)
+        Direction.STAY -> Triple(
+            Icons.AutoMirrored.Filled.TrendingFlat,
+            R.string.recommend_stay,
+            MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Direction.DECREASE -> Triple(
-            "▼",
+            Icons.AutoMirrored.Filled.TrendingDown,
             if (isAssisted) R.string.recommend_more_assistance else R.string.recommend_decrease,
             MaterialTheme.colorScheme.error
         )
     }
-    Text(
-        text = "$symbol ${stringResource(textRes)}  " + stringResource(
-            R.string.recommend_basis,
-            ExerciseCardRules.formatWeight(recommendation.referenceWeight),
-            recommendation.reps.joinToString(", ")
-        ),
-        style = MaterialTheme.typography.bodySmall,
-        color = color,
-        modifier = modifier
-    )
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.small)
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        Text(
+            text = stringResource(textRes),
+            style = MaterialTheme.typography.labelLarge,
+            color = color
+        )
+        Text(
+            text = stringResource(
+                R.string.recommend_basis,
+                ExerciseCardRules.formatWeight(recommendation.referenceWeight),
+                recommendation.reps.joinToString(", ")
+            ),
+            style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
-
-private val SetColumnWidth = 28.dp
-private val LastTimeColumnWidth = 68.dp
-private val CompleteColumnWidth = 52.dp
-private val DeleteColumnWidth = 32.dp
 
 @Composable
 private fun ExerciseCardSetRows(
     exerciseItem: WorkoutExerciseItem,
+    rowColor: Color,
     onUpdateSet: (WorkoutSet) -> Unit,
     onToggleComplete: (WorkoutSet) -> Unit,
     onDeleteSet: (WorkoutSet) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.padding(
-            vertical = Spacing.small
-        )
-    ) {
+    Column(modifier = modifier.padding(top = Spacing.small)) {
         if (exerciseItem.sets.isEmpty()) {
             Text(
                 text = stringResource(R.string.no_sets_logged),
@@ -240,9 +296,16 @@ private fun ExerciseCardSetRows(
                     ),
                     style = headerStyle,
                     color = headerColor,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
-                Text(stringResource(R.string.reps_header), style = headerStyle, color = headerColor, modifier = Modifier.weight(0.8f))
+                Text(
+                    text = stringResource(R.string.reps_header),
+                    style = headerStyle,
+                    color = headerColor,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(0.8f)
+                )
                 Text(
                     text = stringResource(R.string.mark_complete_header),
                     style = headerStyle,
@@ -250,21 +313,68 @@ private fun ExerciseCardSetRows(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.width(CompleteColumnWidth)
                 )
-                Spacer(modifier = Modifier.width(DeleteColumnWidth))
             }
             exerciseItem.sets.forEachIndexed { index, set ->
-                SetRow(
-                    setNumber = index + 1,
-                    workoutSet = set,
-                    lastTime = exerciseItem.lastTime.getOrNull(index),
-                    isBodyweight = exerciseItem.exercise.isBodyweight,
-                    isNewPr = exerciseItem.isNewPr(set),
-                    onUpdateSet = onUpdateSet,
-                    onToggleComplete = onToggleComplete,
-                    onDeleteSet = onDeleteSet
+                // Keyed by id so a row's swipe and text state never pass to the row that moves up.
+                key(set.id) {
+                    SwipeToDeleteRow(
+                        rowColor = rowColor,
+                        onDelete = { onDeleteSet(set) }
+                    ) {
+                        SetRow(
+                            setNumber = index + 1,
+                            workoutSet = set,
+                            lastTime = exerciseItem.lastTime.getOrNull(index),
+                            isBodyweight = exerciseItem.exercise.isBodyweight,
+                            isNewPr = exerciseItem.isNewPr(set),
+                            onUpdateSet = onUpdateSet,
+                            onToggleComplete = onToggleComplete
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Swiping a set row to the start deletes it; the screen offers Undo. */
+@Composable
+private fun SwipeToDeleteRow(
+    rowColor: Color,
+    onDelete: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val state = rememberSwipeToDismissBoxState()
+    val haptics = LocalHapticFeedback.current
+    val deleteLabel = stringResource(R.string.delete_set)
+    SwipeToDismissBox(
+        state = state,
+        // Swiping isn't available to screen readers, so offer the same as an action.
+        modifier = Modifier.semantics {
+            customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
+        },
+        enableDismissFromStartToEnd = false,
+        onDismiss = {
+            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            onDelete()
+        },
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = Spacing.large),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
         }
+    ) {
+        Box(modifier = Modifier.background(rowColor)) { content() }
     }
 }
 
@@ -286,7 +396,6 @@ private fun SetRow(
     isNewPr: Boolean,
     onUpdateSet: (WorkoutSet) -> Unit,
     onToggleComplete: (WorkoutSet) -> Unit,
-    onDeleteSet: (WorkoutSet) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var weightText by rememberSaveable(workoutSet.id) { mutableStateOf(weightFieldText(workoutSet.weight)) }
@@ -317,27 +426,37 @@ private fun SetRow(
 
     val current = typed() ?: workoutSet
     val canComplete = workoutSet.isCompleted || current.isFilledIn(isBodyweight)
+    val completed = workoutSet.isCompleted
+    val tint by animateColorAsState(
+        targetValue = if (completed) MaterialTheme.extendedColors.successContainer else Color.Transparent,
+        label = "setRowTint"
+    )
+    val contentColor = if (completed) MaterialTheme.extendedColors.onSuccessContainer else MaterialTheme.colorScheme.onSurface
+    val haptics = LocalHapticFeedback.current
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = Spacing.medium,
-                vertical = 2.dp
-            ),
+            .heightIn(min = SetRowHeight)
+            .background(tint)
+            .padding(horizontal = Spacing.medium, vertical = Spacing.extraSmall),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.small)
     ) {
         Column(modifier = Modifier.width(SetColumnWidth)) {
             Text(
                 text = if (workoutSet.isAmrap) "$setNumber+" else "$setNumber",
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.titleLarge,
+                color = contentColor
             )
             if (isNewPr) {
                 Text(
                     text = stringResource(R.string.pr_badge),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.extendedColors.onRecord,
+                    modifier = Modifier
+                        .background(MaterialTheme.extendedColors.record, MaterialTheme.shapes.extraSmall)
+                        .padding(horizontal = 4.dp)
                 )
             }
         }
@@ -350,8 +469,8 @@ private fun SetRow(
                     it.reps
                 )
             }.orEmpty(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
+            color = if (completed) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(LastTimeColumnWidth)
         )
         Row(
@@ -359,23 +478,27 @@ private fun SetRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isBodyweight) {
-                Text(
-                    text = "±",
-                    style = MaterialTheme.typography.titleMedium,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
+                        .size(width = 24.dp, height = SetFieldHeight)
+                        .clip(MaterialTheme.shapes.small)
                         .clickable(onClickLabel = stringResource(R.string.toggle_assistance)) {
                             val flipped = if (weightText.startsWith("-")) weightText.drop(1)
                             else if (weightText.isBlank()) "-" else "-$weightText"
                             weightText = flipped
                             save(weight = flipped)
                         }
-                        .padding(end = 4.dp)
-                )
+                ) {
+                    Text(text = "±", style = MaterialTheme.typography.titleLarge, color = contentColor)
+                }
             }
             SetField(
                 value = weightText,
                 onValueChange = { weightText = it; save(weight = it) },
                 keyboardType = KeyboardType.Decimal,
+                completed = completed,
+                contentColor = contentColor,
                 placeholder = if (isBodyweight) stringResource(R.string.bodyweight_short) else null,
                 modifier = Modifier
                     .weight(1f)
@@ -386,73 +509,81 @@ private fun SetRow(
             value = repsText,
             onValueChange = { repsText = it; save(reps = it) },
             keyboardType = KeyboardType.Number,
+            completed = completed,
+            contentColor = contentColor,
             modifier = Modifier
                 .weight(0.8f)
                 .onFocusChanged { repsFocused = it.isFocused }
         )
         Box(modifier = Modifier.width(CompleteColumnWidth), contentAlignment = Alignment.Center) {
             FilledIconToggleButton(
-                checked = workoutSet.isCompleted,
-                onCheckedChange = { onToggleComplete(current) },
+                checked = completed,
+                onCheckedChange = { checked ->
+                    haptics.performHapticFeedback(
+                        if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
+                    )
+                    onToggleComplete(current)
+                },
                 enabled = canComplete,
-                modifier = Modifier.size(36.dp)
+                colors = IconButtonDefaults.filledIconToggleButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    checkedContainerColor = MaterialTheme.extendedColors.success,
+                    checkedContentColor = MaterialTheme.extendedColors.onSuccess
+                ),
+                modifier = Modifier.size(Spacing.minTouchTarget)
             ) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = stringResource(
-                        if (workoutSet.isCompleted) R.string.mark_not_complete else R.string.mark_complete
+                        if (completed) R.string.mark_not_complete else R.string.mark_complete
                     )
                 )
             }
         }
-        IconButton(
-            onClick = { onDeleteSet(workoutSet) },
-            modifier = Modifier.size(DeleteColumnWidth)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = stringResource(R.string.delete_set),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
     }
 }
 
+private val SetFieldHeight = 44.dp
+
+/** A number field: big tabular digits, centred, on a filled pill; flat once the set is complete. */
 @Composable
 private fun SetField(
     value: String,
     onValueChange: (String) -> Unit,
     keyboardType: KeyboardType,
+    completed: Boolean,
+    contentColor: Color,
     modifier: Modifier = Modifier,
     placeholder: String? = null
 ) {
+    val textStyle = MaterialTheme.typography.titleLarge.copy(
+        color = contentColor,
+        textAlign = TextAlign.Center
+    )
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
         singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium.copy(
-            color = MaterialTheme.colorScheme.onSurface
-        ),
-        modifier = modifier.height(35.dp),
+        textStyle = textStyle,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        modifier = modifier.height(SetFieldHeight),
         decorationBox = { innerTextField ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outline,
-                        shape = MaterialTheme.shapes.extraSmall
+                    .background(
+                        color = if (completed) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = MaterialTheme.shapes.small
                     )
-                    .padding(horizontal = 8.dp),
-                contentAlignment = Alignment.CenterStart
+                    .padding(horizontal = Spacing.small),
+                contentAlignment = Alignment.Center
             ) {
                 if (value.isEmpty() && placeholder != null) {
                     Text(
                         text = placeholder,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
                     )
                 }
                 innerTextField()
@@ -470,7 +601,7 @@ private fun ExerciseCardFooter(
         onClick = onAddSet,
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = Spacing.small)
+            .padding(horizontal = Spacing.small, vertical = Spacing.extraSmall)
     ) {
         Icon(
             imageVector = Icons.Default.Add,

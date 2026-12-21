@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,7 +81,7 @@ import kotlin.math.sin
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun RestTimerFab(
+internal fun RestTimerButton(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -120,54 +121,15 @@ internal fun RestTimerFab(
         }
     }
 
-    Box(
-        contentAlignment = Alignment.Center,
+    RestTimerButtonContent(
+        isRunning = state.isRunning,
+        label = label,
+        progress = remaining.toFloat() / state.durationSeconds.coerceAtLeast(remaining).coerceAtLeast(1).toFloat(),
+        description = description,
+        onClick = { if (state.isRunning) timer.cancel() else start() },
+        onLongClick = { showDial = true },
         modifier = modifier
-            .size(56.dp)
-            .clip(CircleShape)
-            .background(
-                if (state.isRunning) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.secondaryContainer
-            )
-            .combinedClickable(
-                onClick = { if (state.isRunning) timer.cancel() else start() },
-                onLongClick = { showDial = true }
-            )
-            .semantics { contentDescription = description }
-    ) {
-        if (state.isRunning) {
-            CircularProgressIndicator(
-                progress = { remaining.toFloat() / state.durationSeconds.coerceAtLeast(remaining).toFloat() },
-                modifier = Modifier.size(48.dp),
-                color = MaterialTheme.colorScheme.primary,
-                strokeWidth = 3.dp,
-                trackColor = ProgressIndicatorDefaults.circularTrackColor,
-                strokeCap = ProgressIndicatorDefaults.CircularDeterminateStrokeCap
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        } else {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Timer,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-        }
-    }
+    )
 
     if (showDial) {
         RestTimerDialDialog(
@@ -177,6 +139,59 @@ internal fun RestTimerFab(
                 showDial = false
             },
             onDismiss = { showDial = false }
+        )
+    }
+}
+
+/**
+ * The timer as a pill in the workout's bottom bar: the timer icon and the duration when idle;
+ * while running, a shrinking ring and the time left on the primary container.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun RestTimerButtonContent(
+    isRunning: Boolean,
+    label: String,
+    progress: Float,
+    description: String,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val container = if (isRunning) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+    val content = if (isRunning) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+        modifier = modifier
+            .height(Spacing.minTouchTarget)
+            .clip(CircleShape)
+            .background(container)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(start = 12.dp, end = Spacing.medium)
+    ) {
+        if (isRunning) {
+            CircularProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.size(22.dp),
+                color = content,
+                strokeWidth = 3.dp,
+                trackColor = content.copy(alpha = 0.24f),
+                strokeCap = ProgressIndicatorDefaults.CircularDeterminateStrokeCap
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Default.Timer,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = content
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleLarge,
+            color = content
         )
     }
 }

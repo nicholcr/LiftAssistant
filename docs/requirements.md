@@ -141,14 +141,17 @@ naming, charts and analytics, wearables. **[Guess]** that these stay out of scop
 - R-WO-6: The user can add any exercise (with search) or create a new one, and reorder
   exercises by drag.
 - R-WO-7: Each set has weight (decimal) and reps (whole number). Values save when the
-  field loses focus. Sets can be added and deleted.
+  field loses focus. Sets can be added and deleted. A set is deleted by swiping its row
+  to the left, with an Undo snackbar (decided 2026-12-21); screen readers get a "Delete set"
+  action instead.
 - R-WO-8: Today a set counts as "logged" when weight > 0 and reps > 0, so bodyweight sets
   at 0 added weight never count. Replaced by "Mark complete" (P-CARD-5).
 - R-WO-9: Rest timer button: tap to start or cancel, long-press to change the duration
   (default 90 s). At zero the phone vibrates and plays a sound. The timer is the next
   priority after the refactor; see section 6.3.
-- R-WO-10: End workout asks for confirmation, records the end time, and opens the
-  summary.
+- R-WO-10: Finish (the workout screen's bottom bar) asks for confirmation, records the end
+  time, and opens the summary. During a workout the app's bottom navigation is hidden; the
+  bottom bar holds the rest timer, Add exercise and Finish (decided 2026-12-21).
 - Current gaps:
 - R-WO-11 (decided): During a workout the user can remove an exercise (confirm if it has
   completed sets), skip a flexible slot, and discard the whole workout (confirm).
@@ -201,7 +204,9 @@ Set   Last time    Weight    Reps    Mark complete
 - P-CARD-7: Typo guard (decided, 25%): when a set being marked complete is more than 25%
   above the PR or the reference weight, ask "1600 lb is 1415 lb above your PR. Is that
   right?" first.
-- P-CARD-8: The end-workout dialog lists the new PRs so they can be checked before saving.
+- P-CARD-8: The finish dialog lists the new PRs so they can be checked before saving.
+- P-CARD-9 (2026-12-21): Completed rows are tinted green and the ✓ gives a haptic tick.
+  The recommendation sits on its own line under the set scheme and PR.
 
 ### 6.2 Bodyweight exercises (agreed 2026-12-19)
 
@@ -234,7 +239,9 @@ Set   Last time    Weight    Reps    Mark complete
   - **[Guess]** Notification actions: Cancel and +30 s.
   - Implementation note: needs the notification permission (Android 13+) and an exact
     alarm or foreground service so the alert fires on time in the background.
-- Not planned: per-exercise durations, auto-start on Mark complete.
+- R-TM-3 (decided 2026-12-21): Marking a set complete during a live workout starts the
+  timer with the last duration. A Settings switch turns this off (on by default).
+- Not planned: per-exercise durations.
 
 ## 7. History
 

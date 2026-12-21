@@ -78,6 +78,9 @@ data class NewPr(val exerciseName: String, val weight: Float, val previousPr: Fl
 /** A ✓ waiting for the user to confirm an unusually heavy weight (P-CARD-7). */
 data class PendingCompletion(val set: WorkoutSet, val warning: TypoWarning)
 
+/** A set just swiped away, kept so the snackbar's Undo can put it back where it was. */
+data class DeletedSet(val set: WorkoutSet, val index: Int, val exerciseName: String)
+
 data class UnresolvedSlotItem(
     val routineSlot: RoutineSlot,
     /** The slot's tag names; the picker offers exercises with any of them. */
@@ -96,8 +99,13 @@ data class PerformWorkoutUiState(
     val isSaving: Boolean = false,
     /** Set once the user ends the workout, to move on to the summary. */
     val isComplete: Boolean = false,
-    val pendingCompletion: PendingCompletion? = null
+    val pendingCompletion: PendingCompletion? = null,
+    /** The last deleted set, until its Undo snackbar is gone. */
+    val deletedSet: DeletedSet? = null
 ) {
+    val completedSetCount: Int
+        get() = exerciseItems.sumOf { item -> item.sets.count { it.isCompleted } }
+
     /** Sets filled in but not ticked; ending the workout offers to complete them. */
     val filledInNotCompletedCount: Int
         get() = exerciseItems.sumOf { item ->
@@ -402,7 +410,23 @@ class PerformWorkoutViewModel(
     }
 
     fun deleteSet(workoutSet: WorkoutSet) {
+        val item = itemFor(workoutSet) ?: return
+        val index = item.sets.indexOfFirst { it.id == workoutSet.id }.takeIf { it >= 0 } ?: return
+        progress.update { it.copy(deletedSet = DeletedSet(workoutSet, index, item.exercise.name)) }
         viewModelScope.launch { deleteSetUseCase(workoutSet) }
+    }
+
+    /** Puts the last deleted set back, unless its exercise has been removed since. */
+    fun undoDeleteSet() {
+        val deleted = progress.value.deletedSet ?: return
+        progress.update { it.copy(deletedSet = null) }
+        if (itemFor(deleted.set) == null) return
+        viewModelScope.launch { deleteSetUseCase.undo(deleted.set, deleted.index) }
+    }
+
+    /** The Undo snackbar timed out or was dismissed. */
+    fun deletedSetShown(deleted: DeletedSet) {
+        progress.update { if (it.deletedSet == deleted) it.copy(deletedSet = null) else it }
     }
 
     fun reorderExercises(fromIndex: Int, toIndex: Int) {

@@ -11,6 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.liftassistant.ui.theme.extendedColors
+import com.example.liftassistant.ui.theme.tabularNumbers
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,12 +48,15 @@ import com.example.liftassistant.domain.workout.ExerciseCardRules
 import com.example.liftassistant.domain.workout.TypoWarning
 
 /**
- * Confirms ending the workout. Lists the PRs it will save (P-CARD-8) and offers to complete the
- * sets that were filled in but not ticked, on by default so a forgotten ✓ loses nothing.
+ * Confirms finishing the workout: what was done, the PRs it will save (P-CARD-8), and an offer to
+ * complete the sets that were filled in but not ticked, on by default so a forgotten ✓ loses
+ * nothing.
  */
 @Composable
 internal fun EndWorkoutDialog(
     isSaving: Boolean,
+    completedSets: Int,
+    elapsed: String,
     filledInNotCompleted: Int,
     newPrs: (includeFilledIn: Boolean) -> List<NewPr>,
     onConfirm: (completeFilledIn: Boolean) -> Unit,
@@ -51,12 +64,19 @@ internal fun EndWorkoutDialog(
 ) {
     var completeFilledIn by remember { mutableStateOf(true) }
     val prs = newPrs(completeFilledIn)
+    val doneSets = completedSets + if (completeFilledIn) filledInNotCompleted else 0
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
-        title = { Text(stringResource(R.string.end_workout)) },
+        icon = { Icon(Icons.Default.Flag, contentDescription = null) },
+        title = { Text(stringResource(R.string.finish_workout_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
-                Text(stringResource(R.string.end_workout_confirmation))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.medium)) {
+                Text(
+                    text = pluralStringResource(R.plurals.finish_workout_summary, doneSets, doneSets, elapsed),
+                    style = MaterialTheme.typography.bodyLarge.tabularNumbers(),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 if (filledInNotCompleted > 0) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -79,34 +99,18 @@ internal fun EndWorkoutDialog(
                         )
                     }
                 }
-                if (prs.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.new_prs_title),
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    prs.forEach { pr ->
-                        Text(
-                            text = stringResource(
-                                R.string.new_pr_line,
-                                pr.exerciseName,
-                                ExerciseCardRules.formatWeight(pr.weight),
-                                ExerciseCardRules.formatWeight(pr.previousPr)
-                            ),
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                    }
-                }
+                if (prs.isNotEmpty()) NewPrsPanel(prs)
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 onClick = { onConfirm(completeFilledIn) },
                 enabled = !isSaving
             ) {
                 if (isSaving) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(modifier = Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
                 } else {
-                    Text(stringResource(R.string.confirm))
+                    Text(stringResource(R.string.finish))
                 }
             }
         },
@@ -119,6 +123,50 @@ internal fun EndWorkoutDialog(
             }
         }
     )
+}
+
+/** The new PRs, in the record color: the part of finishing worth celebrating. */
+@Composable
+private fun NewPrsPanel(prs: List<NewPr>, modifier: Modifier = Modifier) {
+    val record = MaterialTheme.extendedColors.record
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, record, MaterialTheme.shapes.medium)
+            .padding(Spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(Spacing.small)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = record)
+            Text(
+                text = stringResource(R.string.new_prs_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = record,
+                modifier = Modifier.padding(start = Spacing.small)
+            )
+        }
+        prs.forEach { pr ->
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = pr.exerciseName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = stringResource(R.string.weight_lb, ExerciseCardRules.formatWeight(pr.weight)),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = record
+                    )
+                    Text(
+                        text = stringResource(R.string.previous_pr, ExerciseCardRules.formatWeight(pr.previousPr)),
+                        style = MaterialTheme.typography.bodySmall.tabularNumbers(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** P-CARD-7: "1600 lb is 1415 lb above your PR. Is that right?" */

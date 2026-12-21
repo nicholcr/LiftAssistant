@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -32,7 +30,14 @@ import com.example.liftassistant.ui.exercise.ExerciseListBody
 import com.example.liftassistant.ui.home.HomeBody
 import com.example.liftassistant.ui.navigation.bottomNavItems
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
+import com.example.liftassistant.ui.formatDuration
+import com.example.liftassistant.ui.workout.EndWorkoutDialog
+import com.example.liftassistant.ui.workout.LiveWorkoutBottomBar
+import com.example.liftassistant.ui.workout.LiveWorkoutTopBar
+import com.example.liftassistant.ui.workout.NewPr
 import com.example.liftassistant.ui.workout.PerformWorkoutContent
+import com.example.liftassistant.ui.workout.RestTimerButtonContent
+import com.example.liftassistant.ui.workout.formatElapsedTime
 import com.example.liftassistant.ui.workout.PerformWorkoutUiState
 import com.example.liftassistant.ui.workout.WorkoutExerciseItem
 import com.example.liftassistant.ui.workout.WorkoutSummaryContent
@@ -121,7 +126,7 @@ private val liveWorkoutState = PerformWorkoutUiState(
             setScheme = "3x8-12",
             sets = listOf(
                 set(1, 1, 0, 12, 185f, done = true),
-                set(2, 1, 1, 10, 185f, done = true),
+                set(2, 1, 1, 8, 200f, done = true),
                 set(3, 1, 2, 0, 0f, done = false),
             ),
             lastTime = listOf(
@@ -150,15 +155,30 @@ private val liveWorkoutState = PerformWorkoutUiState(
     )
 )
 
-@PreviewTest
-@PhonePreviews
 @Composable
-fun LiveWorkoutScreenScreenshot() {
+private fun LiveWorkoutScreen(dialog: @Composable () -> Unit = {}) {
     LiftAssistantTheme {
         Scaffold(
-            topBar = { LiftAssistantTopAppBar(title = "Upper A", canNavigateBack = true) },
-            floatingActionButton = {
-                FloatingActionButton(onClick = {}) { Icon(Icons.Default.Timer, contentDescription = null) }
+            topBar = {
+                LiveWorkoutTopBar(
+                    title = "Upper A",
+                    subtitle = formatElapsedTime(35 * 60 + 12),
+                    isEditing = false,
+                    onBack = {}, onEditDetails = {}, onDone = {}
+                )
+            },
+            bottomBar = {
+                LiveWorkoutBottomBar(
+                    isEditing = false,
+                    onAddExercise = {},
+                    onFinish = {},
+                    timer = {
+                        RestTimerButtonContent(
+                            isRunning = true, label = "1:24", progress = 0.7f, description = "",
+                            onClick = {}, onLongClick = {}
+                        )
+                    }
+                )
             }
         ) { padding ->
             PerformWorkoutContent(
@@ -170,6 +190,31 @@ fun LiveWorkoutScreenScreenshot() {
                 modifier = Modifier.fillMaxSize()
             )
         }
+        dialog()
+    }
+}
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun LiveWorkoutScreenScreenshot() {
+    LiveWorkoutScreen()
+}
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun FinishWorkoutDialogScreenshot() {
+    LiveWorkoutScreen {
+        EndWorkoutDialog(
+            isSaving = false,
+            completedSets = liveWorkoutState.completedSetCount,
+            elapsed = formatDuration(47 * 60_000L),
+            filledInNotCompleted = 1,
+            newPrs = { listOf(NewPr("Bench Press", 205f, 195f), NewPr("Pull-up", 30f, 25f)) },
+            onConfirm = {},
+            onDismiss = {}
+        )
     }
 }
 
