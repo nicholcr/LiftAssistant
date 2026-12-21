@@ -13,15 +13,12 @@ data class PeriodTotals(
     val volume: Double = 0.0
 )
 
-enum class Period { WEEK, MONTH, ALL_TIME }
-
 /** Local calendar days [startDay]..[endDay] inclusive, as epoch days. */
 data class DayRange(val startDay: Long, val endDay: Long)
 
 /**
- * This week (or month) so far, next to the whole previous one, with the days each covers. For
- * [Period.ALL_TIME], [current] is every workout, [currentRange] runs from the first workout to
- * today, and there is no previous period.
+ * The selected range's totals next to the equally long period before it, with the days each
+ * covers. For all time, [current] is every workout and there is no previous period.
  */
 data class PeriodComparison(
     val current: PeriodTotals,
@@ -33,12 +30,6 @@ data class PeriodComparison(
     val weeks: Long
         get() = Dashboard.weekOf(currentRange.endDay) - Dashboard.weekOf(currentRange.startDay) + 1
 }
-
-/** Workouts in the week starting (Monday) on [weekStartDay], an epoch day. */
-data class WeekCount(
-    val weekStartDay: Long,
-    val count: Int
-)
 
 /** Consecutive weeks with at least one workout. */
 data class Streaks(
@@ -74,71 +65,15 @@ object Dashboard {
         return Math.floorDiv(calendar.timeInMillis, 86_400_000L)
     }
 
-    /** The days of a whole week or month, Monday to Sunday or 1st to last. */
-    private fun rangeOf(period: Period, key: Long): DayRange = when (period) {
-        Period.WEEK -> DayRange(weekStartDay(key), weekStartDay(key) + 6)
-        Period.MONTH -> DayRange(monthStartDay(key.toInt()), monthStartDay(key.toInt() + 1) - 1)
-        Period.ALL_TIME -> error("All time has no single period")
-    }
-
     private fun WorkoutTotals.day(timeZone: TimeZone) = ExerciseChart.epochDay(date, timeZone)
 
-    private fun List<WorkoutTotals>.total() = PeriodTotals(
-        workouts = size,
-        durationMillis = sumOf { it.durationMillis },
-        sets = sumOf { it.completedSets },
-        volume = sumOf { it.volume }
+    /** What [workouts] add up to. */
+    fun total(workouts: List<WorkoutTotals>) = PeriodTotals(
+        workouts = workouts.size,
+        durationMillis = workouts.sumOf { it.durationMillis },
+        sets = workouts.sumOf { it.completedSets },
+        volume = workouts.sumOf { it.volume }
     )
-
-    /** Totals for the current week or month so far, and for the whole one before it. */
-    fun compare(
-        workouts: List<WorkoutTotals>,
-        period: Period,
-        now: Long,
-        timeZone: TimeZone = TimeZone.getDefault()
-    ): PeriodComparison {
-        val today = ExerciseChart.epochDay(Date(now), timeZone)
-        if (period == Period.ALL_TIME) {
-            val first = workouts.minOfOrNull { it.day(timeZone) } ?: today
-            return PeriodComparison(
-                current = workouts.total(),
-                previous = PeriodTotals(),
-                currentRange = DayRange(minOf(first, today), today)
-            )
-        }
-        val key: (Long) -> Long = when (period) {
-            Period.WEEK -> ::weekOf
-            else -> { day -> monthOf(day).toLong() }
-        }
-        val current = key(today)
-        val byKey = workouts.groupBy { key(it.day(timeZone)) }
-        return PeriodComparison(
-            current = byKey[current].orEmpty().total(),
-            previous = byKey[current - 1].orEmpty().total(),
-            currentRange = rangeOf(period, current),
-            previousRange = rangeOf(period, current - 1)
-        )
-    }
-
-    /** Workouts per week for the last [weeks] weeks, oldest first, this week last, empty weeks as 0. */
-    fun weeklyCounts(
-        workouts: List<WorkoutTotals>,
-        now: Long,
-        weeks: Int = 12,
-        timeZone: TimeZone = TimeZone.getDefault()
-    ): List<WeekCount> {
-        val thisWeek = weekOf(ExerciseChart.epochDay(Date(now), timeZone))
-        val counts = workouts.groupingBy { weekOf(it.day(timeZone)) }.eachCount()
-        return (thisWeek - weeks + 1..thisWeek).map { week ->
-            WeekCount(weekStartDay(week), counts[week] ?: 0)
-        }
-    }
-
-    /** The average of [counts], leaving out the current week while it is still under way. */
-    fun averagePerWeek(counts: List<WeekCount>): Double {
-        val finished = counts.dropLast(1)
-        return if (finished.isEmpty()) 0.0 else finished.sumOf { it.count }.toDouble() / finished.size
-    }
 
     /** The days that had a workout. */
     fun workoutDays(workouts: List<WorkoutTotals>, timeZone: TimeZone = TimeZone.getDefault()): Set<Long> =

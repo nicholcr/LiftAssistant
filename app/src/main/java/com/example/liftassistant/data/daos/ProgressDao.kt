@@ -69,7 +69,8 @@ interface ProgressDao {
     fun getAllCompletedSets(): Flow<List<PrSet>>
 
     /**
-     * Completed sets per tag in finished workouts started on or after [since], most first. A set
+     * Completed sets per tag in finished workouts started from [since] up to (not including)
+     * [until], most first. A set
      * counts once for each tag on its exercise. The built-in Favorites tag isn't a muscle group,
      * so it is left out.
      */
@@ -82,13 +83,13 @@ interface ProgressDao {
         INNER JOIN exercise_categories ec ON ec.exerciseId = we.exerciseId
         INNER JOIN categories c ON c.id = ec.categoryId
         WHERE w.endTime IS NOT NULL AND ws.completedAt IS NOT NULL AND ws.reps > 0
-            AND w.date >= :since
+            AND w.date >= :since AND w.date < :until
             AND NOT (c.isBuiltIn AND c.name = 'Favorites')
         GROUP BY c.id
         ORDER BY sets DESC, c.name COLLATE NOCASE
         """
     )
-    fun getSetsPerTag(since: Date): Flow<List<TagSetCount>>
+    fun getSetsPerTag(since: Date, until: Date): Flow<List<TagSetCount>>
 
     /**
      * Every finished workout's start and end, oldest first, with its last set ticked at least a

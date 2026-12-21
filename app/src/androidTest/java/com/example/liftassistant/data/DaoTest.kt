@@ -266,7 +266,7 @@ class DaoTest {
         set(workoutExercise(recent, row, order = 1), order = 0, reps = 10, weight = 95f)
         set(workoutExercise(old, row, order = 0), order = 0, reps = 10, weight = 95f)
 
-        val counts = db.progressDao().getSetsPerTag(since = Date(5_000)).first()
+        val counts = db.progressDao().getSetsPerTag(since = Date(5_000), until = Date(20_000)).first()
         assertEquals(listOf("Chest" to 2, "Triceps" to 2, "Back" to 1), counts.map { it.tag to it.sets })
     }
 

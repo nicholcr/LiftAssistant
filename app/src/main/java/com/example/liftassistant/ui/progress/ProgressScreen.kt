@@ -2,6 +2,25 @@
 
 package com.example.liftassistant.ui.progress
 
+import com.example.liftassistant.domain.progress.RangeSelection
+import com.example.liftassistant.domain.progress.RangePreset
+import com.example.liftassistant.domain.progress.ProgressRanges
+import com.example.liftassistant.domain.progress.ProgressRange
+import com.example.liftassistant.domain.progress.Granularity
+import com.example.liftassistant.domain.progress.Bucket
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.rememberDateRangePickerState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DateRangePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Canvas
 import com.example.liftassistant.domain.progress.DayRange
 import com.example.liftassistant.ui.theme.extendedColors
@@ -67,10 +86,8 @@ import com.example.liftassistant.R
 import com.example.liftassistant.data.WorkoutTotals
 import com.example.liftassistant.domain.progress.Dashboard
 import com.example.liftassistant.domain.progress.ExerciseChart
-import com.example.liftassistant.domain.progress.Period
 import com.example.liftassistant.domain.progress.PeriodComparison
 import com.example.liftassistant.domain.progress.Streaks
-import com.example.liftassistant.domain.progress.WeekCount
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.components.EmptyState
 import com.example.liftassistant.ui.formatDuration
@@ -113,15 +130,9 @@ object ProgressDestination : NavigationDestination {
     override val titleRes = R.string.progress_title
 }
 
-/** Weeks of bars in the workouts-per-week chart. */
-private const val WEEKS_CHARTED = 12
-
-/** Weeks of days in the consistency calendar. */
-private const val CALENDAR_WEEKS = 26
-
 /**
- * The Progress tab (R-PG-10..13): this week or month against the one before, workouts per week,
- * and a calendar of workout days with week streaks.
+ * The Progress tab (R-PG-10..17): totals for a chosen range against the period before, workouts
+ * per day, week or month, a calendar of workout days with week streaks, sets per tag and PRs.
  */
 @Composable
 fun ProgressScreen(
@@ -155,8 +166,10 @@ fun ProgressScreen(
         } else {
             ProgressContent(
                 workouts = uiState.workouts,
+                selection = uiState.selection,
+                onSelect = viewModel::select,
                 tagSets = uiState.tagSets,
-                recentPrs = uiState.recentPrs,
+                prs = uiState.prs,
                 onPrClick = navigateToExercise,
                 longWorkoutCount = uiState.longWorkoutCount,
                 onReviewLongWorkouts = navigateToLongWorkouts,
@@ -167,14 +180,19 @@ fun ProgressScreen(
     }
 }
 
+/**
+ * Everything on the tab follows the selected range except the streaks, which are about now.
+ * [tagSets] and [prs] must already be limited to the range.
+ */
 @Composable
 internal fun ProgressContent(
     workouts: List<WorkoutTotals>,
     modifier: Modifier = Modifier,
+    selection: RangeSelection = RangeSelection(),
+    onSelect: (RangeSelection) -> Unit = {},
     tagSets: List<TagSetCount> = emptyList(),
-    recentPrs: List<PrEvent> = emptyList(),
+    prs: List<PrEvent> = emptyList(),
     onPrClick: (Int) -> Unit = {},
-    initialPeriod: Period = Period.WEEK,
     longWorkoutCount: Int = 0,
     onReviewLongWorkouts: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -192,12 +210,16 @@ internal fun ProgressContent(
         return
     }
 
-    var period by rememberSaveable { mutableStateOf(initialPeriod) }
-    val comparison = remember(workouts, period, now) { Dashboard.compare(workouts, period, now, timeZone) }
-    val weekly = remember(workouts, now) { Dashboard.weeklyCounts(workouts, now, WEEKS_CHARTED, timeZone) }
+    val today = remember(now, timeZone) { ExerciseChart.epochDay(Date(now), timeZone) }
+    val firstDay = remember(workouts, timeZone) { ExerciseChart.epochDay(workouts.first().date, timeZone) }
+    val range = remember(selection, today, firstDay) { ProgressRanges.resolve(selection, today, firstDay) }
+    val comparison = remember(workouts, range) { ProgressRanges.compare(workouts, range, timeZone) }
+    val granularity = remember(range) { ProgressRanges.granularity(range.days) }
+    val buckets = remember(workouts, range, granularity) {
+        ProgressRanges.buckets(workouts, range.days, granularity, timeZone)
+    }
     val days = remember(workouts) { Dashboard.workoutDays(workouts, timeZone) }
     val streaks = remember(workouts, now) { Dashboard.streaks(workouts, now, timeZone) }
-    val today = remember(now) { ExerciseChart.epochDay(Date(now), timeZone) }
 
     LazyColumn(
         contentPadding = PaddingValues(
@@ -215,22 +237,20 @@ internal fun ProgressContent(
             }
         }
         item(key = "totals") {
-            PeriodTotalsSection(period = period, onPeriodChange = { period = it }, comparison = comparison, today = today)
+            RangeTotalsSection(range = range, onSelect = onSelect, comparison = comparison, today = today)
         }
-        item(key = "weekly") {
-            WeeklyChartCard(weekly = weekly)
+        item(key = "frequency") {
+            FrequencyChartCard(buckets = buckets, granularity = granularity, today = today)
         }
         item(key = "calendar") {
-            ConsistencyCard(workoutDays = days, today = today, streaks = streaks)
+            ConsistencyCard(workoutDays = days, range = range.days, today = today, streaks = streaks)
         }
-        if (tagSets.isNotEmpty()) {
-            item(key = "tags") {
-                TagBalanceCard(tagSets = tagSets)
-            }
+        item(key = "tags") {
+            TagBalanceCard(tagSets = tagSets)
         }
-        if (recentPrs.isNotEmpty()) {
+        if (prs.isNotEmpty()) {
             item(key = "prs") {
-                RecentPrsCard(prs = recentPrs, now = now, onPrClick = onPrClick)
+                RecentPrsCard(prs = prs, now = now, onPrClick = onPrClick)
             }
         }
     }
@@ -241,16 +261,23 @@ internal fun ProgressContent(
 /** How many tags the balance card lists before the rest are left out. */
 private const val TAGS_SHOWN = 10
 
-/** Completed sets per tag over the last four weeks, as bars scaled to the busiest tag (R-PG-14). */
+/** Completed sets per tag in the range, as bars scaled to the busiest tag (R-PG-14). */
 @Composable
 internal fun TagBalanceCard(tagSets: List<TagSetCount>, modifier: Modifier = Modifier) {
     val shown = tagSets.take(TAGS_SHOWN)
-    val most = shown.maxOf { it.sets }.coerceAtLeast(1)
+    val most = (shown.maxOfOrNull { it.sets } ?: 0).coerceAtLeast(1)
     SectionCard(
         title = stringResource(R.string.progress_tags_title),
         subtitle = stringResource(R.string.progress_tags_subtitle),
         modifier = modifier
     ) {
+        if (shown.isEmpty()) {
+            Text(
+                text = stringResource(R.string.progress_tags_none),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
             shown.forEach { tag ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -284,7 +311,10 @@ internal fun TagBalanceCard(tagSets: List<TagSetCount>, modifier: Modifier = Mod
 
 // ---- Recent PRs ----
 
-/** The last PRs, newest first: exercise, weight × reps, how much it beat the old best, and when (R-PG-15). */
+/** How many PRs the card lists. */
+private const val PRS_SHOWN = 10
+
+/** The range's PRs, newest first: exercise, weight × reps, how much it beat the old best, and when (R-PG-15). */
 @Composable
 internal fun RecentPrsCard(
     prs: List<PrEvent>,
@@ -294,11 +324,13 @@ internal fun RecentPrsCard(
 ) {
     SectionCard(
         title = stringResource(R.string.progress_recent_prs_title),
-        subtitle = null,
+        subtitle = if (prs.size > PRS_SHOWN) {
+            pluralStringResource(R.plurals.progress_prs_count, prs.size, prs.size, PRS_SHOWN)
+        } else null,
         modifier = modifier
     ) {
         Column {
-            prs.forEach { pr ->
+            prs.take(PRS_SHOWN).forEach { pr ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -354,59 +386,101 @@ internal fun RecentPrsCard(
     }
 }
 
-// ---- This week / this month ----
+// ---- Range bar and totals ----
 
+/** The quick choices, in order, with their chip labels. */
+private val presetLabels = listOf(
+    RangePreset.WEEK to R.string.progress_range_week,
+    RangePreset.MONTH to R.string.progress_range_month,
+    RangePreset.THREE_MONTHS to R.string.progress_range_3_months,
+    RangePreset.YEAR to R.string.progress_range_year,
+    RangePreset.ALL_TIME to R.string.progress_all_time
+)
+
+/**
+ * Preset chips, the range's dates between ‹ › arrows (tap the dates for a calendar), and four tiles
+ * comparing the range with the equally long period before it (R-PG-11).
+ */
 @Composable
-private fun PeriodTotalsSection(
-    period: Period,
-    onPeriodChange: (Period) -> Unit,
+private fun RangeTotalsSection(
+    range: ProgressRange,
+    onSelect: (RangeSelection) -> Unit,
     comparison: PeriodComparison,
     today: Long,
     modifier: Modifier = Modifier
 ) {
     val current = comparison.current
     val previous = comparison.previous
-    val isAllTime = period == Period.ALL_TIME
-    val previousLabel = stringResource(
-        if (period == Period.WEEK) R.string.progress_last_week else R.string.progress_last_month
-    )
+    val isAllTime = range.previous == null
+    val previousLabel = stringResource(R.string.progress_previous)
     val perWorkout = current.workouts.coerceAtLeast(1)
-    val range = comparison.currentRange
-    val caption = when (val previousRange = comparison.previousRange) {
-        null -> stringResource(R.string.progress_since, formatDay(range.startDay, today))
-        else -> stringResource(
-            R.string.progress_range_compared,
-            formatDayRange(range, today),
-            formatDayRange(previousRange, today)
-        )
-    }
+    var pickingDates by rememberSaveable { mutableStateOf(false) }
+    val selection = range.selection
+
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.small), modifier = modifier) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            Period.entries.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = option == period,
-                    onClick = { onPeriodChange(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index, Period.entries.size)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+            modifier = Modifier.horizontalScroll(rememberScrollState())
+        ) {
+            presetLabels.forEach { (preset, label) ->
+                FilterChip(
+                    selected = selection.preset == preset,
+                    onClick = { onSelect(RangeSelection(preset)) },
+                    label = { Text(stringResource(label)) }
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!isAllTime) {
+                IconButton(
+                    onClick = { onSelect(selection.copy(offset = selection.offset + 1)) },
+                    enabled = range.canStepBack
                 ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.progress_range_earlier))
+                }
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable { pickingDates = true }
+                    .padding(vertical = Spacing.extraSmall)
+            ) {
+                // The dates open a calendar for a custom range, so they carry a calendar icon.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.DateRange,
+                        contentDescription = stringResource(R.string.progress_range_custom),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(end = Spacing.small)
+                            .size(18.dp)
+                    )
                     Text(
-                        text = stringResource(
-                            when (option) {
-                                Period.WEEK -> R.string.progress_this_week
-                                Period.MONTH -> R.string.progress_this_month
-                                Period.ALL_TIME -> R.string.progress_all_time
-                            }
-                        ),
-                        maxLines = 1
+                        text = if (isAllTime) {
+                            stringResource(R.string.progress_since, formatDay(range.days.startDay, today))
+                        } else formatDayRange(range.days, today),
+                        style = MaterialTheme.typography.titleMedium.tabularNumbers()
+                    )
+                }
+                range.previous?.let { before ->
+                    Text(
+                        text = stringResource(R.string.progress_compared_with, formatDayRange(before, today)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+            if (!isAllTime) {
+                IconButton(
+                    onClick = { onSelect(selection.copy(offset = selection.offset - 1)) },
+                    enabled = range.canStepForward
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.progress_range_later))
+                }
+            }
         }
-        Text(
-            text = caption,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = Spacing.extraSmall)
-        )
         // All time has nothing to compare with, so its tiles show averages instead.
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
             ComparisonTile(
@@ -447,6 +521,59 @@ private fun PeriodTotalsSection(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+
+    if (pickingDates) {
+        RangePickerDialog(
+            initial = range.days,
+            today = today,
+            onConfirm = { picked ->
+                pickingDates = false
+                onSelect(RangeSelection(RangePreset.CUSTOM, custom = picked))
+            },
+            onDismiss = { pickingDates = false }
+        )
+    }
+}
+
+/** A calendar to pick any range up to today; a single tapped day is a one-day range. */
+@Composable
+private fun RangePickerDialog(
+    initial: DayRange,
+    today: Long,
+    onConfirm: (DayRange) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = ExerciseChart.dayToUtcMillis(initial.startDay),
+        initialSelectedEndDateMillis = ExerciseChart.dayToUtcMillis(minOf(initial.endDay, today)),
+        selectableDates = remember(today) {
+            object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = Math.floorDiv(utcTimeMillis, DAY) <= today
+            }
+        }
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val start = state.selectedStartDateMillis?.let { Math.floorDiv(it, DAY) }
+                    if (start != null) {
+                        val end = state.selectedEndDateMillis?.let { Math.floorDiv(it, DAY) } ?: start
+                        onConfirm(DayRange(start, end))
+                    }
+                },
+                enabled = state.selectedStartDateMillis != null
+            ) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+    ) {
+        DateRangePicker(
+            state = state,
+            showModeToggle = false,
+            modifier = Modifier.height(480.dp)
+        )
     }
 }
 
@@ -543,18 +670,32 @@ private fun SectionCard(
     }
 }
 
-/** Bars of workouts per week, this week last (drawn lighter while under way), with the average dashed. */
+/** Bars of workouts per day, week or month across the range, the one under way lighter, with the average dashed. */
 @Composable
-private fun WeeklyChartCard(weekly: List<WeekCount>, modifier: Modifier = Modifier) {
-    val average = remember(weekly) { Dashboard.averagePerWeek(weekly) }
+private fun FrequencyChartCard(
+    buckets: List<Bucket>,
+    granularity: Granularity,
+    today: Long,
+    modifier: Modifier = Modifier
+) {
+    val average = remember(buckets, granularity, today) { ProgressRanges.average(buckets, granularity, today) }
     val averageText = String.format(Locale.getDefault(), "%.1f", average)
+    val (title, subtitle) = when (granularity) {
+        Granularity.DAY -> R.string.progress_per_day_title to R.string.progress_per_day_average
+        Granularity.WEEK -> R.string.progress_weekly_title to R.string.progress_per_week_average
+        Granularity.MONTH -> R.string.progress_per_month_title to R.string.progress_per_month_average
+    }
     SectionCard(
-        title = stringResource(R.string.progress_weekly_title),
-        subtitle = stringResource(R.string.progress_weekly_average, averageText, weekly.size - 1),
+        title = stringResource(title),
+        subtitle = stringResource(subtitle, averageText),
         modifier = modifier
     ) {
-        WeeklyColumnChart(
-            weekly = weekly,
+        FrequencyColumnChart(
+            buckets = buckets,
+            granularity = granularity,
+            currentIndex = remember(buckets, granularity, today) {
+                ProgressRanges.currentBucketIndex(buckets, granularity, today)
+            },
             average = average,
             modifier = Modifier
                 .fillMaxWidth()
@@ -564,8 +705,10 @@ private fun WeeklyChartCard(weekly: List<WeekCount>, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun WeeklyColumnChart(
-    weekly: List<WeekCount>,
+private fun FrequencyColumnChart(
+    buckets: List<Bucket>,
+    granularity: Granularity,
+    currentIndex: Int,
     average: Double,
     modifier: Modifier = Modifier
 ) {
@@ -574,32 +717,49 @@ private fun WeeklyColumnChart(
     val gridColor = MaterialTheme.colorScheme.outlineVariant
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = textColor)
 
-    val maxCount = weekly.maxOf { it.count }
+    val maxCount = buckets.maxOf { it.count }
     val yStep = if (maxCount <= 6) 1.0 else ceil(maxCount / 4.0)
-    val yMax = maxOf(3.0, ceil(maxOf(maxCount.toDouble(), average) / yStep) * yStep)
+    val yMax = maxOf(if (granularity == Granularity.DAY) 1.0 else 3.0, ceil(maxOf(maxCount.toDouble(), average) / yStep) * yStep)
 
-    val model = remember(weekly) {
+    val model = remember(buckets) {
         CartesianChartModel(
-            ColumnCartesianLayerModel.build { series(x = weekly.indices.toList(), y = weekly.map { it.count }) }
+            ColumnCartesianLayerModel.build { series(x = buckets.indices.toList(), y = buckets.map { it.count }) }
         )
     }
+    // Thinner bars when there are many, so they don't run into each other.
+    val thickness = when {
+        buckets.size > 24 -> 5.dp
+        buckets.size > 14 -> 9.dp
+        else -> 14.dp
+    }
     val barShape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-    val doneBar = remember(barColor) { LineComponent(Fill(barColor), thickness = 14.dp, shape = barShape) }
-    val currentBar = remember(barColor) { LineComponent(Fill(barColor.copy(alpha = 0.45f)), thickness = 14.dp, shape = barShape) }
-    val lastIndex = weekly.lastIndex.toDouble()
-    val columnProvider = remember(doneBar, currentBar, lastIndex) {
+    val doneBar = remember(barColor, thickness) { LineComponent(Fill(barColor), thickness = thickness, shape = barShape) }
+    val currentBar = remember(barColor, thickness) {
+        LineComponent(Fill(barColor.copy(alpha = 0.45f)), thickness = thickness, shape = barShape)
+    }
+    val current = currentIndex.toDouble()
+    val columnProvider = remember(doneBar, currentBar, current) {
         object : ColumnCartesianLayer.ColumnProvider {
             override fun getColumn(entry: ColumnCartesianLayerModel.Entry, extraStore: ExtraStore) =
-                if (entry.x == lastIndex) currentBar else doneBar
+                if (entry.x == current) currentBar else doneBar
 
             override fun getWidestSeriesColumn(seriesKey: Any, seriesIndex: Int, extraStore: ExtraStore) = doneBar
         }
     }
-    val dateFormat = remember { SimpleDateFormat("MMM d", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") } }
-    val xFormatter = remember(weekly) {
+    val spansYears = buckets.isNotEmpty() &&
+        Dashboard.monthOf(buckets.first().startDay) / 12 != Dashboard.monthOf(buckets.last().startDay) / 12
+    val pattern = when {
+        granularity != Granularity.MONTH -> "MMM d"
+        spansYears -> "MMM yy"
+        else -> "MMM"
+    }
+    val dateFormat = remember(pattern) {
+        SimpleDateFormat(pattern, Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    }
+    val xFormatter = remember(buckets, dateFormat) {
         CartesianValueFormatter { _, value, _ ->
-            weekly.getOrNull(value.roundToInt())
-                ?.let { dateFormat.format(Date(ExerciseChart.dayToUtcMillis(it.weekStartDay))) }
+            buckets.getOrNull(value.roundToInt())
+                ?.let { dateFormat.format(Date(ExerciseChart.dayToUtcMillis(it.startDay))) }
                 .orEmpty()
         }
     }
@@ -612,8 +772,9 @@ private fun WeeklyColumnChart(
             horizontalLabelPosition = Position.Horizontal.End
         )
     }
-    // Labels every third week, ending on this week.
-    val labelOffset = weekly.lastIndex % 3
+    // About four labels, ending on the last bar.
+    val labelSpacing = maxOf(1, ceil(buckets.size / 4.0).toInt())
+    val labelOffset = buckets.lastIndex % labelSpacing
 
     val chart = rememberCartesianChart(
         rememberColumnCartesianLayer(
@@ -634,11 +795,11 @@ private fun WeeklyColumnChart(
             valueFormatter = xFormatter,
             tick = null,
             guideline = null,
-            itemPlacer = remember(labelOffset) {
-                HorizontalAxis.ItemPlacer.aligned(spacing = { 3 }, offset = { labelOffset })
+            itemPlacer = remember(labelSpacing, labelOffset) {
+                HorizontalAxis.ItemPlacer.aligned(spacing = { labelSpacing }, offset = { labelOffset })
             }
         ),
-        decorations = listOf(averageLine)
+        decorations = if (average > 0) listOf(averageLine) else emptyList()
     )
     CartesianChartHost(
         chart = chart,
@@ -659,16 +820,21 @@ private fun WeeklyColumnChart(
 @Composable
 private fun ConsistencyCard(
     workoutDays: Set<Long>,
+    range: DayRange,
     today: Long,
     streaks: Streaks,
     modifier: Modifier = Modifier
 ) {
+    // A single week is already shown day by day in the chart above, so it gets no calendar.
+    val showCalendar = Dashboard.weekOf(range.endDay) > Dashboard.weekOf(range.startDay)
     SectionCard(
         title = stringResource(R.string.progress_consistency_title),
-        subtitle = stringResource(R.string.progress_consistency_subtitle),
+        subtitle = if (showCalendar) stringResource(R.string.progress_consistency_subtitle) else null,
         modifier = modifier
     ) {
-        WorkoutCalendar(workoutDays = workoutDays, today = today)
+        if (showCalendar) {
+            WorkoutCalendar(workoutDays = workoutDays, range = range, today = today)
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
             StreakTile(
                 weeks = streaks.current,
@@ -705,12 +871,19 @@ private fun StreakTile(weeks: Int, label: String, modifier: Modifier = Modifier)
     }
 }
 
+/** Squares never grow past this, so a one-week range doesn't fill the card with one column. */
+private val MAX_CELL_PITCH = 22.dp
+
+/** Squares never shrink past this; longer ranges scroll sideways, opening on the latest weeks. */
+private val MIN_CELL_PITCH = 11.dp
+
 /**
- * The last [CALENDAR_WEEKS] weeks as a grid: a column per week (Monday on top), a filled square
- * for each day with a workout, today outlined, month names above the week they start in.
+ * The range's weeks as a grid: a column per week (Monday on top), a filled square for each day
+ * with a workout, today outlined, month names above the week they start in. Days outside the
+ * range or after today are left blank.
  */
 @Composable
-private fun WorkoutCalendar(workoutDays: Set<Long>, today: Long, modifier: Modifier = Modifier) {
+private fun WorkoutCalendar(workoutDays: Set<Long>, range: DayRange, today: Long, modifier: Modifier = Modifier) {
     val filled = MaterialTheme.colorScheme.primary
     val empty = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val todayOutline = MaterialTheme.colorScheme.onSurfaceVariant
@@ -723,62 +896,74 @@ private fun WorkoutCalendar(workoutDays: Set<Long>, today: Long, modifier: Modif
         stringResource(R.string.progress_day_fri)
     )
 
-    val thisWeek = Dashboard.weekOf(today)
-    val firstWeek = thisWeek - CALENDAR_WEEKS + 1
+    val firstWeek = Dashboard.weekOf(range.startDay)
+    val weeks = (Dashboard.weekOf(range.endDay) - firstWeek + 1).toInt()
+    val scroll = rememberScrollState()
+    LaunchedEffect(range) { scroll.scrollTo(scroll.maxValue) }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val labelColumn = 28.dp
         val headerHeight = 18.dp
-        val pitch = (maxWidth - labelColumn) / CALENDAR_WEEKS
+        val pitch = ((maxWidth - labelColumn) / weeks).coerceIn(MIN_CELL_PITCH, MAX_CELL_PITCH)
         val gap = 2.dp
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(headerHeight + pitch * 7)
-        ) {
-            val pitchPx = pitch.toPx()
-            val cellPx = pitchPx - gap.toPx()
-            val left = labelColumn.toPx()
-            val top = headerHeight.toPx()
-            val corner = CornerRadius(cellPx / 4)
-
-            // Day names on Monday, Wednesday and Friday rows.
-            listOf(0, 2, 4).forEachIndexed { i, row ->
-                val layout = textMeasurer.measure(dayNames[i], labelStyle)
-                drawText(layout, topLeft = Offset(0f, top + row * pitchPx + (cellPx - layout.size.height) / 2))
+        Row {
+            Canvas(
+                modifier = Modifier
+                    .width(labelColumn)
+                    .height(headerHeight + pitch * 7)
+            ) {
+                val pitchPx = pitch.toPx()
+                val cellPx = pitchPx - gap.toPx()
+                val top = headerHeight.toPx()
+                // Day names on Monday, Wednesday and Friday rows.
+                listOf(0, 2, 4).forEachIndexed { i, row ->
+                    val layout = textMeasurer.measure(dayNames[i], labelStyle)
+                    drawText(layout, topLeft = Offset(0f, top + row * pitchPx + (cellPx - layout.size.height) / 2))
+                }
             }
+            Box(modifier = Modifier.horizontalScroll(scroll)) {
+                Canvas(
+                    modifier = Modifier
+                        .width(pitch * weeks)
+                        .height(headerHeight + pitch * 7)
+                ) {
+                    val pitchPx = pitch.toPx()
+                    val cellPx = pitchPx - gap.toPx()
+                    val top = headerHeight.toPx()
+                    val corner = CornerRadius(cellPx / 4)
 
-            var lastLabelColumn = -3
-            for (column in 0 until CALENDAR_WEEKS) {
-                val week = firstWeek + column
-                val weekStart = Dashboard.weekStartDay(week)
-                // A month name over the week holding its first day, if there's room since the last one.
-                val firstOfMonth = (0..6).map { weekStart + it }.firstOrNull { day ->
-                    Dashboard.monthOf(day) != Dashboard.monthOf(day - 1)
-                }
-                if (firstOfMonth != null && column - lastLabelColumn >= 3) {
-                    val name = monthFormat.format(Date(ExerciseChart.dayToUtcMillis(firstOfMonth)))
-                    drawText(textMeasurer.measure(name, labelStyle), topLeft = Offset(left + column * pitchPx, 0f))
-                    lastLabelColumn = column
-                }
-                for (row in 0..6) {
-                    val day = weekStart + row
-                    if (day > today) break
-                    val topLeft = Offset(left + column * pitchPx, top + row * pitchPx)
-                    drawRoundRect(
-                        color = if (day in workoutDays) filled else empty,
-                        topLeft = topLeft,
-                        size = Size(cellPx, cellPx),
-                        cornerRadius = corner
-                    )
-                    if (day == today) {
-                        drawRoundRect(
-                            color = todayOutline,
-                            topLeft = topLeft,
-                            size = Size(cellPx, cellPx),
-                            cornerRadius = corner,
-                            style = Stroke(width = 1.5.dp.toPx())
-                        )
+                    var lastLabelColumn = -3
+                    for (column in 0 until weeks) {
+                        val weekStart = Dashboard.weekStartDay(firstWeek + column)
+                        // A month name over the week holding its first day, if there's room since the last one.
+                        val firstOfMonth = (0..6).map { weekStart + it }.firstOrNull { day ->
+                            Dashboard.monthOf(day) != Dashboard.monthOf(day - 1)
+                        } ?: weekStart.takeIf { column == 0 }
+                        if (firstOfMonth != null && column - lastLabelColumn >= 3) {
+                            val name = monthFormat.format(Date(ExerciseChart.dayToUtcMillis(firstOfMonth)))
+                            drawText(textMeasurer.measure(name, labelStyle), topLeft = Offset(column * pitchPx, 0f))
+                            lastLabelColumn = column
+                        }
+                        for (row in 0..6) {
+                            val day = weekStart + row
+                            if (day > today || day < range.startDay || day > range.endDay) continue
+                            val topLeft = Offset(column * pitchPx, top + row * pitchPx)
+                            drawRoundRect(
+                                color = if (day in workoutDays) filled else empty,
+                                topLeft = topLeft,
+                                size = Size(cellPx, cellPx),
+                                cornerRadius = corner
+                            )
+                            if (day == today) {
+                                drawRoundRect(
+                                    color = todayOutline,
+                                    topLeft = topLeft,
+                                    size = Size(cellPx, cellPx),
+                                    cornerRadius = corner,
+                                    style = Stroke(width = 1.5.dp.toPx())
+                                )
+                            }
+                        }
                     }
                 }
             }
