@@ -287,11 +287,10 @@
     <string name="progress_range_later">Later</string>
     <string name="progress_compared_with">Compared with %s</string>
     <string name="progress_previous">Previous</string>
-    <string name="progress_per_day_title">Workouts per day</string>
-    <string name="progress_per_month_title">Workouts per month</string>
-    <string name="progress_per_day_average">Average %s a day</string>
+    <string name="progress_workout_days_title">Workout days</string>
+    <string name="progress_workout_days_count">%1$d of %2$d days so far</string>
+    <string name="progress_trend_subtitle">Line: %1$d-week average. Overall %2$s a week.</string>
     <string name="progress_per_week_average">Average %s a week</string>
-    <string name="progress_per_month_average">Average %s a month</string>
     <string name="progress_tags_none">No completed sets in this range.</string>
     <plurals name="progress_prs_count">
         <item quantity="one">%1$d PR in this range</item>

@@ -349,10 +349,13 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
   the range ("Compared with Dec 8 – Dec 14"). All time has nothing before it, so it shows
   averages instead: workouts a week (over the weeks since the first workout, this one
   included) and time, sets and volume per workout. The tab opens on the current week.
-- R-PG-12 (revised 2026-12-21): A workouts chart over the range, with empty bars: per day
-  for ranges up to 31 days, per week up to 186 days, per month beyond. The bar holding
-  today is lighter while under way; a dashed line marks the average of the bars that have
-  ended.
+- R-PG-12 (revised 2026-12-21, chart style chosen by Nick): how often you trained, shaped by
+  range length. Up to 7 days: "Workout days", a dot per day (Mon to Sun) filled on workout
+  days, today outlined, days ahead faded, with "N of M days so far". Up to 186 days: a bar
+  per week (empty weeks shown), the week holding today lighter while under way, and a
+  dashed line at the average of finished weeks. Longer: the same weekly bars, faint, under
+  a bold line of the 4-week moving average of finished weeks, so the trend reads at a
+  glance.
 - R-PG-13 (revised 2026-12-21): "Consistency": a calendar of the range's weeks (a column
   per week, Monday on top), filled squares on workout days, today outlined, month names
   above; days outside the range or after today are blank. Long ranges scroll sideways,
