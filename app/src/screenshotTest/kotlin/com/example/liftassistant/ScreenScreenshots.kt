@@ -583,6 +583,28 @@ fun ProgressScreenScreenshot() {
     }
 }
 
+/** The Progress tab on All time: totals since the first workout, with averages (R-PG-11). */
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ProgressAllTimeScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.progress_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 3) }
+        ) { padding ->
+            ProgressContent(
+                workouts = sampleProgressWorkouts(now.time),
+                contentPadding = padding,
+                now = now.time,
+                timeZone = java.util.TimeZone.getTimeZone("UTC"),
+                initialPeriod = com.example.liftassistant.domain.progress.Period.ALL_TIME,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
 /** The lower half of the Progress tab: sets per muscle group and recent PRs (R-PG-14, R-PG-15). */
 @PreviewTest
 @PhonePreviews

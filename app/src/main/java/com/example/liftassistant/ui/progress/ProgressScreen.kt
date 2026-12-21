@@ -3,6 +3,7 @@
 package com.example.liftassistant.ui.progress
 
 import androidx.compose.foundation.Canvas
+import com.example.liftassistant.domain.progress.DayRange
 import com.example.liftassistant.ui.theme.extendedColors
 import com.example.liftassistant.ui.exercise.formatWeight
 import com.example.liftassistant.ui.exercise.formatShortDate
@@ -170,6 +171,7 @@ internal fun ProgressContent(
     tagSets: List<TagSetCount> = emptyList(),
     recentPrs: List<PrEvent> = emptyList(),
     onPrClick: (Int) -> Unit = {},
+    initialPeriod: Period = Period.WEEK,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     now: Long = System.currentTimeMillis(),
     timeZone: TimeZone = TimeZone.getDefault()
@@ -185,7 +187,7 @@ internal fun ProgressContent(
         return
     }
 
-    var period by rememberSaveable { mutableStateOf(Period.WEEK) }
+    var period by rememberSaveable { mutableStateOf(initialPeriod) }
     val comparison = remember(workouts, period, now) { Dashboard.compare(workouts, period, now, timeZone) }
     val weekly = remember(workouts, now) { Dashboard.weeklyCounts(workouts, now, WEEKS_CHARTED, timeZone) }
     val days = remember(workouts) { Dashboard.workoutDays(workouts, timeZone) }
@@ -203,7 +205,7 @@ internal fun ProgressContent(
         modifier = modifier
     ) {
         item(key = "totals") {
-            PeriodTotalsSection(period = period, onPeriodChange = { period = it }, comparison = comparison)
+            PeriodTotalsSection(period = period, onPeriodChange = { period = it }, comparison = comparison, today = today)
         }
         item(key = "weekly") {
             WeeklyChartCard(weekly = weekly)
@@ -349,13 +351,25 @@ private fun PeriodTotalsSection(
     period: Period,
     onPeriodChange: (Period) -> Unit,
     comparison: PeriodComparison,
+    today: Long,
     modifier: Modifier = Modifier
 ) {
     val current = comparison.current
     val previous = comparison.previous
+    val isAllTime = period == Period.ALL_TIME
     val previousLabel = stringResource(
         if (period == Period.WEEK) R.string.progress_last_week else R.string.progress_last_month
     )
+    val perWorkout = current.workouts.coerceAtLeast(1)
+    val range = comparison.currentRange
+    val caption = when (val previousRange = comparison.previousRange) {
+        null -> stringResource(R.string.progress_since, formatDay(range.startDay, today))
+        else -> stringResource(
+            R.string.progress_range_compared,
+            formatDayRange(range, today),
+            formatDayRange(previousRange, today)
+        )
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.small), modifier = modifier) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             Period.entries.forEachIndexed { index, option ->
@@ -365,24 +379,43 @@ private fun PeriodTotalsSection(
                     shape = SegmentedButtonDefaults.itemShape(index, Period.entries.size)
                 ) {
                     Text(
-                        stringResource(
-                            if (option == Period.WEEK) R.string.progress_this_week else R.string.progress_this_month
-                        )
+                        text = stringResource(
+                            when (option) {
+                                Period.WEEK -> R.string.progress_this_week
+                                Period.MONTH -> R.string.progress_this_month
+                                Period.ALL_TIME -> R.string.progress_all_time
+                            }
+                        ),
+                        maxLines = 1
                     )
                 }
             }
         }
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = Spacing.extraSmall)
+        )
+        // All time has nothing to compare with, so its tiles show averages instead.
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
             ComparisonTile(
                 value = current.workouts.toString(),
                 label = stringResource(R.string.progress_workouts),
-                comparison = "$previousLabel ${previous.workouts}",
+                comparison = if (isAllTime) {
+                    stringResource(
+                        R.string.progress_avg_per_week,
+                        String.format(Locale.getDefault(), "%.1f", current.workouts.toDouble() / comparison.weeks)
+                    )
+                } else "$previousLabel ${previous.workouts}",
                 modifier = Modifier.weight(1f)
             )
             ComparisonTile(
                 value = formatDuration(current.durationMillis),
                 label = stringResource(R.string.progress_time),
-                comparison = "$previousLabel ${formatDuration(previous.durationMillis)}",
+                comparison = if (isAllTime) {
+                    stringResource(R.string.progress_avg_per_workout, formatDuration(current.durationMillis / perWorkout))
+                } else "$previousLabel ${formatDuration(previous.durationMillis)}",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -390,13 +423,17 @@ private fun PeriodTotalsSection(
             ComparisonTile(
                 value = current.sets.toString(),
                 label = stringResource(R.string.summary_sets),
-                comparison = "$previousLabel ${previous.sets}",
+                comparison = if (isAllTime) {
+                    stringResource(R.string.progress_avg_per_workout, (current.sets.toDouble() / perWorkout).roundToInt().toString())
+                } else "$previousLabel ${previous.sets}",
                 modifier = Modifier.weight(1f)
             )
             ComparisonTile(
                 value = formatVolume(current.volume),
                 label = stringResource(R.string.summary_volume),
-                comparison = "$previousLabel ${formatVolume(previous.volume)}",
+                comparison = if (isAllTime) {
+                    stringResource(R.string.progress_avg_per_workout, formatVolume(current.volume / perWorkout))
+                } else "$previousLabel ${formatVolume(previous.volume)}",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -440,6 +477,19 @@ private fun ComparisonTile(
         }
     }
 }
+
+/** An epoch day as "Dec 21", or "Dec 21, 2025" when it isn't in the same year as [today]. */
+internal fun formatDay(day: Long, today: Long, locale: Locale = Locale.getDefault()): String {
+    val utc = TimeZone.getTimeZone("UTC")
+    val sameYear = Dashboard.monthOf(day) / 12 == Dashboard.monthOf(today) / 12
+    return SimpleDateFormat(if (sameYear) "MMM d" else "MMM d, yyyy", locale)
+        .apply { timeZone = utc }
+        .format(Date(ExerciseChart.dayToUtcMillis(day)))
+}
+
+/** "Dec 15 – Dec 21". */
+internal fun formatDayRange(range: DayRange, today: Long, locale: Locale = Locale.getDefault()): String =
+    "${formatDay(range.startDay, today, locale)} – ${formatDay(range.endDay, today, locale)}"
 
 /** "12,340", or "212k" once it no longer fits a half-width tile. */
 private fun formatVolume(volume: Double): String =

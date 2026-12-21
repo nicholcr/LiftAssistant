@@ -331,10 +331,14 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
 
 - R-PG-10: A fourth bottom tab, Progress (decided 2026-12-21), after Routines. Weeks
   start on Monday; a workout counts on the day it started. Only finished workouts count.
-- R-PG-11: A This week / This month switch over four tiles: workouts, time (sum of
-  durations), completed sets and volume (lb, weight × reps over completed sets with added
-  weight, as the workout summary counts it). Each tile shows the whole previous week or
-  month underneath ("Last week 4").
+- R-PG-11: A This week / This month / All time switch over four tiles: workouts, time
+  (sum of durations), completed sets and volume (lb, weight × reps over completed sets with
+  added weight, as the workout summary counts it). For a week or month each tile shows the
+  whole previous one underneath ("Last week 4"), and a line under the switch gives both
+  date ranges ("Dec 21 – Dec 27, compared with Dec 14 – Dec 20"; weeks run Monday to
+  Sunday, months 1st to last day). All time covers every finished workout ("Since Mar 3,
+  2025") and shows averages instead: workouts a week (over the weeks since the first
+  workout, this one included) and time, sets and volume per workout.
 - R-PG-12: "Workouts per week": bars for the last 12 weeks including empty ones, this week
   last and lighter while it is under way, with a dashed line at the average of the 11
   finished weeks.

@@ -13,13 +13,26 @@ data class PeriodTotals(
     val volume: Double = 0.0
 )
 
-enum class Period { WEEK, MONTH }
+enum class Period { WEEK, MONTH, ALL_TIME }
 
-/** This week (or month) so far, next to the whole previous one. */
+/** Local calendar days [startDay]..[endDay] inclusive, as epoch days. */
+data class DayRange(val startDay: Long, val endDay: Long)
+
+/**
+ * This week (or month) so far, next to the whole previous one, with the days each covers. For
+ * [Period.ALL_TIME], [current] is every workout, [currentRange] runs from the first workout to
+ * today, and there is no previous period.
+ */
 data class PeriodComparison(
     val current: PeriodTotals,
-    val previous: PeriodTotals
-)
+    val previous: PeriodTotals,
+    val currentRange: DayRange,
+    val previousRange: DayRange? = null
+) {
+    /** Weeks the current range touches, counting a part week as one; at least 1. */
+    val weeks: Long
+        get() = Dashboard.weekOf(currentRange.endDay) - Dashboard.weekOf(currentRange.startDay) + 1
+}
 
 /** Workouts in the week starting (Monday) on [weekStartDay], an epoch day. */
 data class WeekCount(
@@ -53,6 +66,21 @@ object Dashboard {
         return calendar.get(Calendar.YEAR) * 12 + calendar.get(Calendar.MONTH)
     }
 
+    /** The epoch day of the 1st of [month] (year × 12 + month, as [monthOf] gives it). */
+    fun monthStartDay(month: Int): Long {
+        val calendar = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+        calendar.clear()
+        calendar.set(month / 12, month % 12, 1)
+        return Math.floorDiv(calendar.timeInMillis, 86_400_000L)
+    }
+
+    /** The days of a whole week or month, Monday to Sunday or 1st to last. */
+    private fun rangeOf(period: Period, key: Long): DayRange = when (period) {
+        Period.WEEK -> DayRange(weekStartDay(key), weekStartDay(key) + 6)
+        Period.MONTH -> DayRange(monthStartDay(key.toInt()), monthStartDay(key.toInt() + 1) - 1)
+        Period.ALL_TIME -> error("All time has no single period")
+    }
+
     private fun WorkoutTotals.day(timeZone: TimeZone) = ExerciseChart.epochDay(date, timeZone)
 
     private fun List<WorkoutTotals>.total() = PeriodTotals(
@@ -70,15 +98,25 @@ object Dashboard {
         timeZone: TimeZone = TimeZone.getDefault()
     ): PeriodComparison {
         val today = ExerciseChart.epochDay(Date(now), timeZone)
+        if (period == Period.ALL_TIME) {
+            val first = workouts.minOfOrNull { it.day(timeZone) } ?: today
+            return PeriodComparison(
+                current = workouts.total(),
+                previous = PeriodTotals(),
+                currentRange = DayRange(minOf(first, today), today)
+            )
+        }
         val key: (Long) -> Long = when (period) {
             Period.WEEK -> ::weekOf
-            Period.MONTH -> { day -> monthOf(day).toLong() }
+            else -> { day -> monthOf(day).toLong() }
         }
         val current = key(today)
         val byKey = workouts.groupBy { key(it.day(timeZone)) }
         return PeriodComparison(
             current = byKey[current].orEmpty().total(),
-            previous = byKey[current - 1].orEmpty().total()
+            previous = byKey[current - 1].orEmpty().total(),
+            currentRange = rangeOf(period, current),
+            previousRange = rangeOf(period, current - 1)
         )
     }
 
