@@ -28,6 +28,18 @@ import com.example.liftassistant.data.WorkoutRoutine
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.exercise.ExerciseListBody
 import com.example.liftassistant.ui.home.HomeBody
+import com.example.liftassistant.ui.home.StartWorkoutSheetContent
+import com.example.liftassistant.ui.navigation.ActiveWorkoutBanner
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
 import com.example.liftassistant.ui.navigation.bottomNavItems
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 import com.example.liftassistant.ui.formatDuration
@@ -79,30 +91,98 @@ private fun BottomBar(selected: Int) {
 
 // ---- History (home) ----
 
+private val historyWorkouts = listOf(
+    Workout(1, "Upper A", Date(now.time - 2 * HOUR), Date(now.time - HOUR + 12 * 60_000)),
+    Workout(2, "Legs A", Date(now.time - 2 * DAY), Date(now.time - 2 * DAY + 70 * 60_000)),
+    Workout(3, "Pull Day", Date(now.time - 4 * DAY), Date(now.time - 4 * DAY + 55 * 60_000)),
+    Workout(4, "Upper B", Date(now.time - 6 * DAY), Date(now.time - 6 * DAY + 62 * 60_000)),
+    Workout(5, "Legs B", Date(now.time - 8 * DAY), Date(now.time - 8 * DAY + 48 * 60_000)),
+    Workout(6, "Upper A", Date(now.time - 10 * DAY), Date(now.time - 10 * DAY + 58 * 60_000)),
+    Workout(7, "Legs A", Date(now.time - 17 * DAY), Date(now.time - 17 * DAY + 66 * 60_000)),
+)
+
+@Composable
+private fun HistoryScreen(
+    inProgress: Workout? = null,
+    overlay: @Composable () -> Unit = {}
+) {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.tab_history), canNavigateBack = false) },
+            bottomBar = {
+                Column {
+                    ActiveWorkoutBanner(inProgressWorkout = inProgress, onBannerClick = {}, now = { now.time })
+                    BottomBar(selected = 0)
+                }
+            },
+            floatingActionButton = {
+                if (inProgress == null) {
+                    ExtendedFloatingActionButton(
+                        onClick = {},
+                        icon = { Icon(Icons.Default.FitnessCenter, contentDescription = null) },
+                        text = { Text(stringResource(R.string.start_workout)) }
+                    )
+                }
+            }
+        ) { padding ->
+            HomeBody(
+                workoutList = historyWorkouts,
+                onWorkoutClick = {},
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = padding,
+                today = now
+            )
+        }
+        overlay()
+    }
+}
+
 @PreviewTest
 @PhonePreviews
 @Composable
 fun HistoryScreenScreenshot() {
-    val workouts = listOf(
-        Workout(1, "Upper A", Date(now.time - 2 * HOUR), Date(now.time - HOUR + 12 * 60_000)),
-        Workout(2, "Legs A", Date(now.time - 2 * DAY), Date(now.time - 2 * DAY + 70 * 60_000)),
-        Workout(3, "Pull Day", Date(now.time - 4 * DAY), Date(now.time - 4 * DAY + 55 * 60_000)),
-        Workout(4, "Upper B", Date(now.time - 6 * DAY), Date(now.time - 6 * DAY + 62 * 60_000)),
-        Workout(5, "Legs B", Date(now.time - 8 * DAY), Date(now.time - 8 * DAY + 48 * 60_000)),
-    )
-    LiftAssistantTheme {
-        Scaffold(
-            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.tab_history), canNavigateBack = false) },
-            bottomBar = { BottomBar(selected = 0) },
-            floatingActionButton = {
-                ExtendedFloatingActionButton(
-                    onClick = {},
-                    icon = { Icon(Icons.Default.FitnessCenter, contentDescription = null) },
-                    text = { Text(stringResource(R.string.start_workout)) }
-                )
+    HistoryScreen()
+}
+
+@PreviewTest
+@PhonePreviews
+@Composable
+fun HistoryWithLiveWorkoutScreenshot() {
+    HistoryScreen(inProgress = Workout(9, "Upper B", Date(now.time - 23 * 60_000 - 41_000)))
+}
+
+/** The Start workout sheet, drawn in place (a real ModalBottomSheet needs a window). */
+@OptIn(ExperimentalMaterial3Api::class)
+@PreviewTest
+@PhonePreviews
+@Composable
+fun StartWorkoutSheetScreenshot() {
+    HistoryScreen {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f)),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0), bottomEnd = CornerSize(0)),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    BottomSheetDefaults.DragHandle()
+                    StartWorkoutSheetContent(
+                        routineList = listOf(
+                            WorkoutRoutine(1, "Upper A"),
+                            WorkoutRoutine(2, "Upper B"),
+                            WorkoutRoutine(3, "Legs A"),
+                            WorkoutRoutine(4, "Legs B"),
+                        ),
+                        onStartFreeform = {},
+                        onStartFromRoutine = {},
+                        modifier = Modifier.navigationBarsPadding()
+                    )
+                }
             }
-        ) { padding ->
-            HomeBody(workoutList = workouts, onWorkoutClick = {}, modifier = Modifier.fillMaxSize(), contentPadding = padding)
         }
     }
 }

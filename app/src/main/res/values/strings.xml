@@ -7,7 +7,7 @@
     <string name="empty_workout_list_title">No workouts yet</string>
     <string name="empty_workout_list">Workouts you finish will show up here.</string>
     <string name="start_workout">Start workout</string>
-    <string name="workout_in_progress">Tap to resume</string>
+    <string name="workout_in_progress_for">In progress · %s</string>
     <string name="resume_workout">Resume workout</string>
     <string name="tab_history">History</string>
     <string name="tab_exercises">Exercises</string>
@@ -72,11 +72,20 @@
     <string name="delete_workout">Delete workout</string>
     <string name="delete_workout_confirmation">Are you sure you want to delete %s?</string>
     <string name="no_exercises_logged">No exercises were logged for this workout.</string>
-    <string name="workout_date">Date</string>
     <string name="workout_duration">Duration</string>
+    <string name="summary_sets">Sets</string>
+    <string name="summary_volume">Volume (lb)</string>
+    <string name="summary_top_set">Top %s lb</string>
+    <string name="set_completed">Completed</string>
     <string name="not_logged">—</string>
-    <string name="select_routine">Use a routine</string>
-    <string name="start_freeform_workout">Start freeform workout</string>
+    <string name="select_routine">From a routine</string>
+    <string name="history_this_week">This week</string>
+    <string name="history_last_week">Last week</string>
+    <plurals name="history_workout_count">
+        <item quantity="one">%d workout</item>
+        <item quantity="other">%d workouts</item>
+    </plurals>
+    <string name="start_freeform_workout">Start an empty workout</string>
     <string name="add_routine">Add routine</string>
     <string name="edit_routine">Edit routine</string>
     <string name="delete_routine">Delete routine</string>
@@ -169,7 +178,6 @@
     <string name="typo_check_confirm">Yes, mark complete</string>
     <string name="typo_check_fix">Fix it</string>
     <string name="new_prs_title">New PRs</string>
-    <string name="weight_lb">%s lb</string>
     <string name="previous_pr">was %s lb</string>
     <plurals name="complete_filled_in_sets">
         <item quantity="one">Also mark %d filled-in set complete</item>

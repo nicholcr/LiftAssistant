@@ -19,7 +19,18 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.draw.alpha
+import com.example.liftassistant.ui.components.StatTile
+import com.example.liftassistant.ui.theme.extendedColors
+import com.example.liftassistant.ui.theme.tabularNumbers
+import java.text.DateFormat
+import java.text.NumberFormat
+import kotlin.math.roundToInt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -142,11 +153,11 @@ internal fun WorkoutSummaryContent(
 ) {
     LazyColumn(
         contentPadding = contentPadding,
-        verticalArrangement = Arrangement.spacedBy(Spacing.small),
-        modifier = modifier.padding(horizontal = Spacing.small)
+        verticalArrangement = Arrangement.spacedBy(Spacing.listGap),
+        modifier = modifier.padding(horizontal = Spacing.screenMargin)
     ) {
         item {
-            WorkoutSummaryHeader(workout = uiState.workout)
+            WorkoutSummaryHeader(uiState = uiState)
         }
         items(
             items = uiState.exerciseItems,
@@ -166,36 +177,46 @@ internal fun WorkoutSummaryContent(
                 )
             }
         }
+        item { Spacer(Modifier.height(Spacing.medium)) }
     }
 }
 
+/** When it was, then the three numbers that sum it up: how long, how many sets, how much lifted. */
 @Composable
 private fun WorkoutSummaryHeader(
-    workout: Workout?,
+    uiState: WorkoutSummaryUiState,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    val workout = uiState.workout
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = Spacing.small),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            .padding(top = Spacing.small, bottom = Spacing.small),
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
     ) {
-        Column(
-            modifier = Modifier.padding(Spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(Spacing.small)
-        ) {
-            workout?.date?.let { date ->
-                SummaryDetailRow(
-                    label = stringResource(R.string.workout_date),
-                    value = formatDate(date)
-                )
-            }
-            workout?.duration?.let { duration ->
-                SummaryDetailRow(
-                    label = stringResource(R.string.workout_duration),
-                    value = formatDuration(duration)
-                )
-            }
+        workout?.date?.let { date ->
+            Text(
+                text = formatDate(date),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.small)) {
+            StatTile(
+                value = workout?.duration?.let(::formatDuration) ?: stringResource(R.string.not_logged),
+                label = stringResource(R.string.workout_duration),
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                value = uiState.completedSetCount.toString(),
+                label = stringResource(R.string.summary_sets),
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                value = NumberFormat.getIntegerInstance().format(uiState.volume.roundToInt()),
+                label = stringResource(R.string.summary_volume),
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -205,58 +226,44 @@ private fun WorkoutSummaryExerciseCard(
     exerciseItem: WorkoutSummaryExerciseItem,
     modifier: Modifier = Modifier
 ) {
+    val completed = exerciseItem.sets.filter { it.isCompleted }
     Card(
         modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
     ) {
-        Column {
-            Text(
-                text = exerciseItem.exercise.name,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(Spacing.medium)
-            )
-            HorizontalDivider()
+        Column(modifier = Modifier.padding(Spacing.medium)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = exerciseItem.exercise.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                completed.maxOfOrNull { it.weight }?.takeIf { it != 0f }?.let { top ->
+                    Text(
+                        text = stringResource(R.string.summary_top_set, ExerciseCardRules.formatWeight(top)),
+                        style = MaterialTheme.typography.labelLarge.tabularNumbers(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             if (exerciseItem.sets.isEmpty()) {
                 Text(
                     text = stringResource(R.string.no_sets_logged),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(Spacing.medium)
+                    modifier = Modifier.padding(top = Spacing.small)
                 )
             } else {
                 Column(
-                    modifier = Modifier.padding(Spacing.medium),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.padding(top = Spacing.small),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.extraSmall)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(
-                            Spacing.medium
-                        )
-                    ) {
-                        Text(
-                            text = stringResource(R.string.set_header),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = stringResource(R.string.weight_header),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text(
-                            text = stringResource(R.string.reps_header),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                     exerciseItem.sets.forEachIndexed { index, set ->
                         SummarySetRow(
                             setNumber = index + 1,
-                            workoutSet = set
+                            workoutSet = set,
+                            isBodyweight = exerciseItem.exercise.isBodyweight
                         )
                     }
                 }
@@ -265,61 +272,46 @@ private fun WorkoutSummaryExerciseCard(
     }
 }
 
+/** "1   185 lb × 12"; sets that weren't completed are faded, since they don't count. */
 @Composable
 private fun SummarySetRow(
     setNumber: Int,
     workoutSet: WorkoutSet,
+    isBodyweight: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val alpha = if (workoutSet.isCompleted) 1f else 0.45f
     Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(
-            Spacing.medium
-        )
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(alpha),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = if (workoutSet.isAmrap) "$setNumber+" else "$setNumber",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(40.dp)
+        )
+        val weight = when {
+            isBodyweight && workoutSet.weight == 0f -> stringResource(R.string.bodyweight_short)
+            workoutSet.weight == 0f -> stringResource(R.string.not_logged)
+            else -> stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(workoutSet.weight))
+        }
+        val reps = if (workoutSet.reps > 0) workoutSet.reps.toString() else stringResource(R.string.not_logged)
+        Text(
+            text = "$weight × $reps",
+            style = MaterialTheme.typography.bodyLarge.tabularNumbers(),
             modifier = Modifier.weight(1f)
         )
-        Text(
-            text = if (workoutSet.weight > 0f)
-                stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(workoutSet.weight))
-            else
-                stringResource(R.string.not_logged),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
-        )
-        Text(
-            text = if (workoutSet.reps > 0)
-                workoutSet.reps.toString()
-            else
-                stringResource(R.string.not_logged),
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun SummaryDetailRow(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium
-        )
+        if (workoutSet.isCompleted) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = stringResource(R.string.set_completed),
+                tint = MaterialTheme.extendedColors.success,
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
@@ -337,10 +329,10 @@ private fun DeleteWorkoutDialog(
     )
 }
 
-private fun formatDate(date: Date): String {
-    val formatter = SimpleDateFormat("EEE, MMM d yyyy", Locale.getDefault())
-    return formatter.format(date)
-}
+/** "Sunday, Dec 21, 2026 · 6:05 PM". */
+private fun formatDate(date: Date): String =
+    SimpleDateFormat("EEEE, MMM d, yyyy", Locale.getDefault()).format(date) + " · " +
+        DateFormat.getTimeInstance(DateFormat.SHORT).format(date)
 
 @Preview(showBackground = true)
 @Composable

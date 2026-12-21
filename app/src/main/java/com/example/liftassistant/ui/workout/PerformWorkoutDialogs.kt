@@ -154,7 +154,7 @@ private fun NewPrsPanel(prs: List<NewPr>, modifier: Modifier = Modifier) {
                 )
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = stringResource(R.string.weight_lb, ExerciseCardRules.formatWeight(pr.weight)),
+                        text = stringResource(R.string.weight_value, ExerciseCardRules.formatWeight(pr.weight)),
                         style = MaterialTheme.typography.titleLarge,
                         color = record
                     )
