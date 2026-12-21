@@ -8,10 +8,16 @@ import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutExercise
 import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.data.repos.WorkoutExerciseRepository
+import com.example.liftassistant.data.repos.ProgressRepository
 import com.example.liftassistant.data.repos.WorkoutRepository
+import com.example.liftassistant.domain.progress.PrEvent
+import com.example.liftassistant.domain.progress.PrHistory
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -24,6 +30,8 @@ data class WorkoutSummaryExerciseItem(
 data class WorkoutSummaryUiState(
     val workout: Workout? = null,
     val exerciseItems: List<WorkoutSummaryExerciseItem> = emptyList(),
+    /** PRs set in this workout, judged against every earlier finished workout (R-PG-16). */
+    val newPrs: List<PrEvent> = emptyList(),
     val isLoading: Boolean = true
 ) {
     /** Sets that count (P-CARD-5): only completed ones. */
@@ -41,6 +49,7 @@ data class WorkoutSummaryUiState(
 class WorkoutSummaryViewModel(
     private val workoutRepository: WorkoutRepository,
     workoutExerciseRepository: WorkoutExerciseRepository,
+    progressRepository: ProgressRepository,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
@@ -52,20 +61,29 @@ class WorkoutSummaryViewModel(
         savedStateHandle[WorkoutSummaryDestination.workoutIdArg]
     )
 
+    private val prsInWorkout = progressRepository.getAllCompletedSetsStream()
+        .map { sets -> PrHistory.inWorkout(PrHistory.events(sets), workoutId) }
+        .flowOn(Dispatchers.Default)
+
     val uiState: StateFlow<WorkoutSummaryUiState> = combine(
         workoutRepository.getWorkoutStream(workoutId),
-        workoutExerciseRepository.getWorkoutExerciseDetailsStream(workoutId)
-    ) { workout, details ->
+        workoutExerciseRepository.getWorkoutExerciseDetailsStream(workoutId),
+        prsInWorkout
+    ) { workout, details, prs ->
+        val exerciseItems = details.mapNotNull { detail ->
+            val exercise = detail.exercise ?: return@mapNotNull null
+            WorkoutSummaryExerciseItem(
+                workoutExercise = detail.workoutExercise,
+                exercise = exercise.exercise,
+                sets = detail.orderedSets
+            )
+        }
+        // List PRs in the order the exercises were done.
+        val position = exerciseItems.withIndex().associate { (index, item) -> item.exercise.id to index }
         WorkoutSummaryUiState(
             workout = workout,
-            exerciseItems = details.mapNotNull { detail ->
-                val exercise = detail.exercise ?: return@mapNotNull null
-                WorkoutSummaryExerciseItem(
-                    workoutExercise = detail.workoutExercise,
-                    exercise = exercise.exercise,
-                    sets = detail.orderedSets
-                )
-            },
+            exerciseItems = exerciseItems,
+            newPrs = prs.sortedBy { position[it.exerciseId] ?: Int.MAX_VALUE },
             isLoading = false
         )
     }.stateIn(

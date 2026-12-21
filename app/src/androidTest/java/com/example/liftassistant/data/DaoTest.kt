@@ -227,6 +227,50 @@ class DaoTest {
     }
 
     @Test
+    fun allCompletedSetsComeOldestWorkoutFirstWithTheirExercise() = runTest {
+        val bench = exercise("Bench")
+        val later = workout(date = 5_000)
+        val earlier = workout(date = 1_000)
+        val inProgress = workout(date = 9_000, endTime = null)
+        set(workoutExercise(later, bench, order = 0), order = 0, reps = 5, weight = 145f)
+        val earlierWe = workoutExercise(earlier, bench, order = 0)
+        set(earlierWe, order = 0, reps = 8, weight = 135f)
+        set(earlierWe, order = 1, reps = 0, weight = 155f)
+        set(earlierWe, order = 2, reps = 6, weight = 165f, completed = false)
+        set(workoutExercise(inProgress, bench, order = 0), order = 0, reps = 5, weight = 185f)
+
+        val sets = db.progressDao().getAllCompletedSets().first()
+        assertEquals(listOf(earlier to 135f, later to 145f), sets.map { it.workoutId to it.weight })
+        assertEquals("Bench", sets.first().exerciseName)
+    }
+
+    @Test
+    fun setsPerTagCountRecentCompletedSetsAndSkipFavorites() = runTest {
+        val tags = db.categoryDao().getAllCategories().first().associateBy { it.name }
+        val bench = exercise("Bench")
+        val row = exercise("Row")
+        db.exerciseDao().insertAllExerciseCategories(
+            listOf(
+                ExerciseCategory(bench, tags.getValue("Chest").id),
+                ExerciseCategory(bench, tags.getValue("Triceps").id),
+                ExerciseCategory(bench, tags.getValue("Favorites").id),
+                ExerciseCategory(row, tags.getValue("Back").id),
+            )
+        )
+        val recent = workout(date = 10_000)
+        val old = workout(date = 1_000)
+        val benchWe = workoutExercise(recent, bench, order = 0)
+        set(benchWe, order = 0, reps = 8, weight = 135f)
+        set(benchWe, order = 1, reps = 8, weight = 135f)
+        set(benchWe, order = 2, reps = 8, weight = 135f, completed = false)
+        set(workoutExercise(recent, row, order = 1), order = 0, reps = 10, weight = 95f)
+        set(workoutExercise(old, row, order = 0), order = 0, reps = 10, weight = 95f)
+
+        val counts = db.progressDao().getSetsPerTag(since = Date(5_000)).first()
+        assertEquals(listOf("Chest" to 2, "Triceps" to 2, "Back" to 1), counts.map { it.tag to it.sets })
+    }
+
+    @Test
     fun lastTimeIsThePreviousFinishedWorkoutWithCompletedSets() = runTest {
         val bench = exercise("Bench")
         val older = workout(date = 1_000)

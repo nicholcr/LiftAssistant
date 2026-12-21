@@ -193,6 +193,7 @@
     <string name="typo_check_fix">Fix it</string>
     <string name="new_prs_title">New PRs</string>
     <string name="previous_pr">was %s lb</string>
+    <string name="previous_pr_any">was %s</string>
     <plurals name="complete_filled_in_sets">
         <item quantity="one">Also mark %d filled-in set complete</item>
         <item quantity="other">Also mark %d filled-in sets complete</item>
@@ -293,4 +294,9 @@
     <string name="progress_day_mon">Mon</string>
     <string name="progress_day_wed">Wed</string>
     <string name="progress_day_fri">Fri</string>
+    <string name="progress_tags_title">Sets per muscle group</string>
+    <string name="progress_tags_subtitle">Completed sets in the last 4 weeks. A set counts once for each tag on its exercise.</string>
+    <string name="progress_recent_prs_title">Recent PRs</string>
+    <string name="progress_pr_set">%1$s × %2$d</string>
+    <string name="progress_pr_gain">+%s lb</string>
 </resources>

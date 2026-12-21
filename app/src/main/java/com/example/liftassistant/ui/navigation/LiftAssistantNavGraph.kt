@@ -319,7 +319,41 @@ fun LiftAssistantNavHost(
                 startDestination = ProgressDestination.route
             ) {
                 composable(route = ProgressDestination.route) {
-                    ProgressScreen()
+                    ProgressScreen(
+                        navigateToExercise = { exerciseId ->
+                            navController.navigate("${ExerciseProgressDestination.progressTabRoute}/$exerciseId")
+                        }
+                    )
+                }
+                composable(
+                    route = ExerciseProgressDestination.progressTabRouteWithArgs,
+                    arguments = listOf(navArgument(ExerciseProgressDestination.exerciseIdArg) {
+                        type = NavType.IntType
+                    })
+                ) {
+                    ExerciseProgressScreen(
+                        navigateToEditExercise = { exerciseId ->
+                            navController.navigate("${EditExerciseDestination.route}/$exerciseId")
+                        },
+                        navigateToWorkout = { workoutId ->
+                            navController.navigate("${WorkoutSummaryDestination.progressTabRoute}/$workoutId")
+                        },
+                        onNavigateUp = { navController.navigateUp() }
+                    )
+                }
+                composable(
+                    route = WorkoutSummaryDestination.progressTabRouteWithArgs,
+                    arguments = listOf(navArgument(WorkoutSummaryDestination.workoutIdArg) {
+                        type = NavType.IntType
+                    })
+                ) {
+                    WorkoutSummaryScreen(
+                        navigateBack = { navController.popBackStack() },
+                        onNavigateUp = { navController.navigateUp() },
+                        navigateToEditWorkout = { workoutId ->
+                            navController.navigate("${PerformWorkoutDestination.route}/$workoutId")
+                        }
+                    )
                 }
             }
 

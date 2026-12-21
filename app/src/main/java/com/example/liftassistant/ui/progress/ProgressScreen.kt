@@ -3,6 +3,19 @@
 package com.example.liftassistant.ui.progress
 
 import androidx.compose.foundation.Canvas
+import com.example.liftassistant.ui.theme.extendedColors
+import com.example.liftassistant.ui.exercise.formatWeight
+import com.example.liftassistant.ui.exercise.formatShortDate
+import com.example.liftassistant.domain.workout.ExerciseCardRules
+import com.example.liftassistant.domain.progress.PrEvent
+import com.example.liftassistant.data.TagSetCount
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -111,6 +124,7 @@ private const val CALENDAR_WEEKS = 26
  */
 @Composable
 fun ProgressScreen(
+    navigateToExercise: (Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ProgressViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
@@ -139,6 +153,9 @@ fun ProgressScreen(
         } else {
             ProgressContent(
                 workouts = uiState.workouts,
+                tagSets = uiState.tagSets,
+                recentPrs = uiState.recentPrs,
+                onPrClick = navigateToExercise,
                 contentPadding = innerPadding,
                 modifier = Modifier.fillMaxSize()
             )
@@ -150,6 +167,9 @@ fun ProgressScreen(
 internal fun ProgressContent(
     workouts: List<WorkoutTotals>,
     modifier: Modifier = Modifier,
+    tagSets: List<TagSetCount> = emptyList(),
+    recentPrs: List<PrEvent> = emptyList(),
+    onPrClick: (Int) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
     now: Long = System.currentTimeMillis(),
     timeZone: TimeZone = TimeZone.getDefault()
@@ -190,6 +210,134 @@ internal fun ProgressContent(
         }
         item(key = "calendar") {
             ConsistencyCard(workoutDays = days, today = today, streaks = streaks)
+        }
+        if (tagSets.isNotEmpty()) {
+            item(key = "tags") {
+                TagBalanceCard(tagSets = tagSets)
+            }
+        }
+        if (recentPrs.isNotEmpty()) {
+            item(key = "prs") {
+                RecentPrsCard(prs = recentPrs, now = now, onPrClick = onPrClick)
+            }
+        }
+    }
+}
+
+// ---- Sets per muscle group ----
+
+/** How many tags the balance card lists before the rest are left out. */
+private const val TAGS_SHOWN = 10
+
+/** Completed sets per tag over the last four weeks, as bars scaled to the busiest tag (R-PG-14). */
+@Composable
+internal fun TagBalanceCard(tagSets: List<TagSetCount>, modifier: Modifier = Modifier) {
+    val shown = tagSets.take(TAGS_SHOWN)
+    val most = shown.maxOf { it.sets }.coerceAtLeast(1)
+    SectionCard(
+        title = stringResource(R.string.progress_tags_title),
+        subtitle = stringResource(R.string.progress_tags_subtitle),
+        modifier = modifier
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
+            shown.forEach { tag ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = tag.tag,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.width(96.dp)
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .fillMaxWidth(tag.sets.toFloat() / most)
+                                .height(14.dp)
+                        ) {}
+                    }
+                    Text(
+                        text = tag.sets.toString(),
+                        style = MaterialTheme.typography.labelLarge.tabularNumbers(),
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.width(40.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ---- Recent PRs ----
+
+/** The last PRs, newest first: exercise, weight × reps, how much it beat the old best, and when (R-PG-15). */
+@Composable
+internal fun RecentPrsCard(
+    prs: List<PrEvent>,
+    now: Long,
+    onPrClick: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    SectionCard(
+        title = stringResource(R.string.progress_recent_prs_title),
+        subtitle = null,
+        modifier = modifier
+    ) {
+        Column {
+            prs.forEach { pr ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable { onPrClick(pr.exerciseId) }
+                        .padding(vertical = Spacing.small)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.EmojiEvents,
+                        contentDescription = null,
+                        tint = MaterialTheme.extendedColors.record,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = Spacing.small)
+                    ) {
+                        Text(
+                            text = pr.exerciseName,
+                            style = MaterialTheme.typography.bodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = formatShortDate(pr.date, now),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = stringResource(
+                                R.string.progress_pr_set,
+                                formatWeight(pr.weight, pr.isBodyweight),
+                                pr.reps
+                            ),
+                            style = MaterialTheme.typography.titleMedium.tabularNumbers()
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.progress_pr_gain,
+                                ExerciseCardRules.formatWeight(pr.weight - pr.previousBest)
+                            ),
+                            style = MaterialTheme.typography.labelMedium.tabularNumbers(),
+                            color = MaterialTheme.extendedColors.record
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -595,4 +743,29 @@ internal fun sampleProgressWorkouts(now: Long): List<WorkoutTotals> {
             )
         }
     }.sortedBy { it.date }
+}
+
+/** Four weeks of sets per tag, for the preview and screenshot tests. */
+internal fun sampleTagSets(): List<TagSetCount> = listOf(
+    TagSetCount("Chest", 36),
+    TagSetCount("Back", 34),
+    TagSetCount("Legs", 30),
+    TagSetCount("Shoulders", 22),
+    TagSetCount("Triceps", 15),
+    TagSetCount("Biceps", 12),
+    TagSetCount("Core", 6),
+)
+
+/** Recent PRs, newest first, for the preview and screenshot tests. */
+internal fun sampleRecentPrs(now: Long): List<PrEvent> {
+    fun pr(id: Int, name: String, daysAgo: Int, weight: Float, reps: Int, was: Float, bw: Boolean = false) =
+        PrEvent(id, name, bw, workoutId = 100 - daysAgo, date = Date(now - daysAgo * DAY), weight = weight,
+            reps = reps, previousBest = was)
+    return listOf(
+        pr(1, "Bench Press", 1, 190f, 6, 185f),
+        pr(2, "Chin-up", 1, 30f, 5, 25f, bw = true),
+        pr(3, "Squat", 3, 245f, 5, 235f),
+        pr(4, "Romanian Deadlift", 8, 205f, 8, 195f),
+        pr(5, "Overhead Press", 15, 115f, 5, 110f),
+    )
 }

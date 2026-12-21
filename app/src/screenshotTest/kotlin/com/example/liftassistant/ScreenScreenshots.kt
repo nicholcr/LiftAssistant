@@ -30,6 +30,16 @@ import com.example.liftassistant.data.WorkoutSet
 import com.example.liftassistant.ui.exercise.ExerciseListBody
 import com.example.liftassistant.ui.progress.ProgressContent
 import com.example.liftassistant.ui.progress.sampleProgressWorkouts
+import com.example.liftassistant.ui.progress.RecentPrsCard
+import com.example.liftassistant.ui.progress.TagBalanceCard
+import com.example.liftassistant.ui.progress.sampleRecentPrs
+import com.example.liftassistant.ui.progress.sampleTagSets
+import com.example.liftassistant.domain.progress.PrEvent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.liftassistant.ui.theme.Spacing
 import com.example.liftassistant.ui.exercise.ExerciseProgressContent
 import com.example.liftassistant.ui.exercise.ExerciseProgressUiState
 import com.example.liftassistant.ui.exercise.sampleExerciseProgressUiState
@@ -480,6 +490,10 @@ fun WorkoutSummaryScreenScreenshot() {
     val state = WorkoutSummaryUiState(
         workout = workout,
         isLoading = false,
+        newPrs = listOf(
+            PrEvent(1, "Bench Press", false, 1, workout.date, weight = 185f, reps = 12, previousBest = 180f),
+            PrEvent(2, "Pull-up", true, 1, workout.date, weight = 20f, reps = 9, previousBest = 15f),
+        ),
         exerciseItems = listOf(
             WorkoutSummaryExerciseItem(
                 WorkoutExercise(id = 1, workoutId = 1, exerciseId = 1, order = 0),
@@ -565,6 +579,31 @@ fun ProgressScreenScreenshot() {
                 timeZone = java.util.TimeZone.getTimeZone("UTC"),
                 modifier = Modifier.fillMaxSize()
             )
+        }
+    }
+}
+
+/** The lower half of the Progress tab: sets per muscle group and recent PRs (R-PG-14, R-PG-15). */
+@PreviewTest
+@PhonePreviews
+@Composable
+fun ProgressBalanceAndPrsScreenshot() {
+    LiftAssistantTheme {
+        Scaffold(
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.progress_title), canNavigateBack = false) },
+            bottomBar = { BottomBar(selected = 3) }
+        ) { padding ->
+            Column(
+                verticalArrangement = Arrangement.spacedBy(Spacing.listGap),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Spacing.screenMargin)
+            ) {
+                TagBalanceCard(tagSets = sampleTagSets())
+                RecentPrsCard(prs = sampleRecentPrs(now.time), now = now.time, onPrClick = {})
+            }
         }
     }
 }
