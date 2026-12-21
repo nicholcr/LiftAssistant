@@ -312,8 +312,17 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
   workout name, every counted set ("135 × 10, 155 × 8") and the best set (top weight and
   the most reps at it). Tapping one opens that workout's summary.
 - R-PG-5: Bodyweight exercises show "BW", "BW+25" or "BW−40" in place of a weight.
-- R-PG-6: A chart of progress over time (top weight by default, with range chips and a
-  metric switch) is planned for the next PR.
+- R-PG-6: A progress chart sits above the best-reps table: one point per day with the
+  exercise, oldest on the left. Metric chips: Top weight (heaviest set; "Added weight" on
+  bodyweight exercises), Volume (weight × reps summed; two workouts on one day add up) and
+  Reps (most reps in one set). Bodyweight exercises start on Reps, others on Top weight.
+  Range chips: 1M, 3M, 6M (default), 1Y, All. The y-axis fits the data rather than
+  starting at zero.
+- R-PG-7: For top weight and reps, a day that beats every earlier day (all history, not
+  only the range shown) gets a larger dot in the record color, with a "New best" legend.
+  The first day is never a new best, and equalling the best isn't one.
+- R-PG-8: Tapping a point shows its date and the day's best set (or volume, or reps);
+  tapping again hides it.
 
 ### 9.2 Progress tab
 

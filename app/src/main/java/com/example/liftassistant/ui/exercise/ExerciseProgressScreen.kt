@@ -49,6 +49,8 @@ import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
 import com.example.liftassistant.data.ExerciseStats
 import com.example.liftassistant.data.ExerciseWithCategories
+import com.example.liftassistant.domain.progress.ChartRange
+import com.example.liftassistant.domain.progress.ExerciseChart
 import com.example.liftassistant.domain.progress.ExerciseProgress
 import com.example.liftassistant.domain.progress.ExerciseSession
 import com.example.liftassistant.domain.progress.RepRecord
@@ -145,6 +147,8 @@ internal fun ExerciseProgressContent(
 ) {
     val isBodyweight = uiState.exercise?.exercise?.isBodyweight == true
     var showAllRecords by rememberSaveable { mutableStateOf(false) }
+    var metric by rememberSaveable(isBodyweight) { mutableStateOf(ExerciseChart.defaultMetric(isBodyweight)) }
+    var range by rememberSaveable { mutableStateOf(ChartRange.SIX_MONTHS) }
     val records = if (showAllRecords) uiState.repRecords else uiState.repRecords.take(COLLAPSED_RECORD_COUNT)
 
     LazyColumn(
@@ -170,6 +174,19 @@ internal fun ExerciseProgressContent(
                 )
             }
             return@LazyColumn
+        }
+
+        item(key = "chart") {
+            ExerciseProgressChartCard(
+                sessions = uiState.sessions,
+                isBodyweight = isBodyweight,
+                metric = metric,
+                onMetricChange = { metric = it },
+                range = range,
+                onRangeChange = { range = it },
+                now = now,
+                modifier = Modifier.padding(bottom = Spacing.small)
+            )
         }
 
         item(key = "records_title") {
@@ -402,13 +419,19 @@ internal fun sampleExerciseProgressUiState(now: Long): ExerciseProgressUiState {
         date = Date(now - daysAgo * DAY),
         sets = sets.map { (weight, reps) -> SessionSet(weight, reps) }
     )
-    val sessions = listOf(
-        session(5, 2, "Upper A", 135f to 10, 155f to 12, 155f to 10, 155f to 9),
-        session(4, 6, "Upper A", 135f to 10, 155f to 10, 155f to 9, 155f to 8),
-        session(3, 9, "Upper B", 135f to 12, 145f to 12, 145f to 11),
-        session(2, 13, "Upper A", 135f to 10, 145f to 12, 145f to 10, 145f to 9),
-        session(1, 16, "Upper B", 135f to 15, 135f to 12, 135f to 11),
+    // Recent sessions as written; older ones climb from 125 to 145 lb about every ten days.
+    val recent = listOf(
+        session(16, 2, "Upper A", 135f to 10, 155f to 12, 155f to 10, 155f to 9),
+        session(15, 6, "Upper A", 135f to 10, 155f to 10, 155f to 9, 155f to 8),
+        session(14, 9, "Upper B", 135f to 12, 145f to 12, 145f to 11),
+        session(13, 13, "Upper A", 135f to 10, 150f to 8, 150f to 8, 150f to 7),
+        session(12, 16, "Upper B", 135f to 15, 135f to 12, 135f to 11),
     )
+    val older = (11 downTo 1).map { id ->
+        val weight = 125f + (id / 2) * 5f
+        session(id, 16 + (12 - id) * 11, if (id % 2 == 0) "Upper A" else "Upper B", weight to 10, weight to 9, weight to 8)
+    }
+    val sessions = recent + older
     return ExerciseProgressUiState(
         exercise = ExerciseWithCategories(
             exercise = Exercise(id = 1, name = "Bench Press"),
