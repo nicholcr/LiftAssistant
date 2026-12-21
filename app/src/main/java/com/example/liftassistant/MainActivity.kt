@@ -1,19 +1,22 @@
 package com.example.liftassistant
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.liftassistant.settings.ColorSchemeChoice
+import com.example.liftassistant.settings.ThemeMode
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
 
 class MainActivity : ComponentActivity() {
@@ -21,8 +24,27 @@ class MainActivity : ComponentActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val appSettings = (application as LiftAssistantApplication).container.settings
         setContent {
-            LiftAssistantTheme {
+            val settings by appSettings.settings.collectAsState()
+            val darkTheme = when (settings.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            // Status and navigation bar icons follow the app's theme, which can differ from the
+            // system's when the user picks light or dark in Settings.
+            DisposableEffect(darkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(LightScrim, DarkScrim) { darkTheme }
+                )
+                onDispose {}
+            }
+            LiftAssistantTheme(
+                darkTheme = darkTheme,
+                wallpaperColors = settings.colorScheme == ColorSchemeChoice.WALLPAPER
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -31,5 +53,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        // The scrims enableEdgeToEdge() uses by default for 3-button navigation.
+        val LightScrim = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val DarkScrim = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }
