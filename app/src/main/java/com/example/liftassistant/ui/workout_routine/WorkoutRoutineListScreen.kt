@@ -10,7 +10,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.liftassistant.ui.components.SegmentGap
+import com.example.liftassistant.ui.components.segmentShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
@@ -66,6 +79,8 @@ fun WorkoutRoutineListScreen(
     navigateToEditWorkoutRoutine: (Int) -> Unit,
     onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Starts a workout from a routine; null while another workout is in progress. */
+    onStartRoutine: ((Int) -> Unit)? = null,
     viewModel: WorkoutRoutineListViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -103,6 +118,7 @@ fun WorkoutRoutineListScreen(
             onRoutineClick = navigateToWorkoutRoutine,
             onEditClick = navigateToEditWorkoutRoutine,
             onDeleteClick = { routineToDelete = it },
+            onStartClick = onStartRoutine,
             modifier = Modifier.fillMaxSize(),
             contentPadding = innerPadding
         )
@@ -130,8 +146,10 @@ internal fun WorkoutRoutineListBody(
     onEditClick: (Int) -> Unit,
     onDeleteClick: (WorkoutRoutine) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp)
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    onStartClick: ((Int) -> Unit)? = null
 ) {
+    val contents = remember(searchTerms) { searchTerms.groupBy({ it.routineId }, { it.term }) }
     val results = remember(routineList, searchTerms, searchQuery) {
         ListSearch.filterRoutines(routineList, searchTerms, searchQuery)
     }
@@ -165,25 +183,29 @@ internal fun WorkoutRoutineListBody(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                modifier = Modifier.padding(
-                    horizontal = Spacing.small
-                )
+                contentPadding = PaddingValues(
+                    start = Spacing.screenMargin,
+                    end = Spacing.screenMargin,
+                    top = Spacing.small,
+                    // Room to scroll the last row clear of the Add routine button.
+                    bottom = contentPadding.calculateBottomPadding() + 88.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(SegmentGap)
             ) {
-                items(
+                itemsIndexed(
                     items = results,
-                    key = { it.routine.id }
-                ) { result ->
+                    key = { _, result -> result.routine.id }
+                ) { index, result ->
                     val routine = result.routine
-                    WorkoutRoutineCard(
+                    WorkoutRoutineRow(
                         routine = routine,
+                        exercises = contents[routine.id].orEmpty(),
                         matchedTerms = result.matchedTerms,
                         onRoutineClick = { onRoutineClick(routine.id) },
                         onEditClick = { onEditClick(routine.id) },
                         onDeleteClick = { onDeleteClick(routine) },
-                        modifier = Modifier.padding(
-                            Spacing.small
-                        )
+                        onStartClick = onStartClick?.let { start -> { start(routine.id) } },
+                        shape = segmentShape(index, results.size)
                     )
                 }
             }
@@ -191,50 +213,87 @@ internal fun WorkoutRoutineListBody(
     }
 }
 
+/**
+ * The routine's name and what's in it, a Start button, and Edit/Delete in a menu. While
+ * searching, the matched exercises replace the preview.
+ */
 @Composable
-private fun WorkoutRoutineCard(
+private fun WorkoutRoutineRow(
     routine: WorkoutRoutine,
+    exercises: List<String>,
     matchedTerms: List<String>,
     onRoutineClick: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
+    onStartClick: (() -> Unit)?,
+    shape: Shape,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    var showMenu by remember { mutableStateOf(false) }
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onRoutineClick() }
-                .padding(Spacing.medium),
+                .clickable(onClick = onRoutineClick)
+                .padding(start = Spacing.medium, top = Spacing.medium, bottom = Spacing.medium),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = routine.name,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                if (matchedTerms.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.routine_search_includes, matchedTerms.joinToString(", ")),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                val preview = when {
+                    matchedTerms.isNotEmpty() ->
+                        stringResource(R.string.routine_search_includes, matchedTerms.joinToString(", "))
+                    exercises.isEmpty() -> stringResource(R.string.routine_no_exercises)
+                    else -> pluralStringResource(R.plurals.routine_exercise_count, exercises.size, exercises.size) +
+                        " · " + exercises.joinToString(", ")
+                }
+                Text(
+                    text = preview,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (onStartClick != null) {
+                FilledTonalIconButton(
+                    onClick = onStartClick,
+                    modifier = Modifier.padding(start = Spacing.small)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = stringResource(R.string.start_routine, routine.name)
                     )
                 }
             }
-            IconButton(onClick = onEditClick) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = stringResource(R.string.edit_routine)
-                )
-            }
-            IconButton(onClick = onDeleteClick) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(R.string.delete_routine)
-                )
+            Box {
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(
+                        imageVector = Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.more_options),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.edit_routine)) },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        onClick = { showMenu = false; onEditClick() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete_routine)) },
+                        leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                        onClick = { showMenu = false; onDeleteClick() }
+                    )
+                }
             }
         }
     }
@@ -252,41 +311,4 @@ private fun DeleteRoutineDialog(
         onConfirm = onConfirm,
         onDismiss = onDismiss
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun WorkoutRoutineListEmptyPreview() {
-    LiftAssistantTheme {
-        WorkoutRoutineListBody(
-            routineList = emptyList(),
-            searchTerms = emptyList(),
-            searchQuery = "",
-            onSearchQueryChange = {},
-            onRoutineClick = {},
-            onEditClick = {},
-            onDeleteClick = {}
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun WorkoutRoutineListPopulatedPreview() {
-    LiftAssistantTheme {
-        WorkoutRoutineListBody(
-            routineList = listOf(
-                WorkoutRoutine(id = 1, name = "Upper A"),
-                WorkoutRoutine(id = 2, name = "Upper B"),
-                WorkoutRoutine(id = 3, name = "Legs A"),
-                WorkoutRoutine(id = 4, name = "Legs B")
-            ),
-            searchTerms = listOf(RoutineSearchTerm(routineId = 1, term = "Bench Press")),
-            searchQuery = "bench",
-            onSearchQueryChange = {},
-            onRoutineClick = {},
-            onEditClick = {},
-            onDeleteClick = {}
-        )
-    }
 }

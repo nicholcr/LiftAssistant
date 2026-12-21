@@ -19,15 +19,11 @@
     <string name="empty_exercise_list_title">No exercises yet</string>
     <string name="empty_exercise_list">Add the exercises you do, then use them in routines and workouts.</string>
     <string name="empty_filtered_exercise_list">No exercises found with this tag.</string>
-    <string name="pr_weight">PR weight</string>
-    <string name="latest_weight">Latest weight</string>
     <string name="bodyweight_exercise">Bodyweight exercise</string>
     <string name="bodyweight_added">BW + %s lb</string>
     <string name="bodyweight_assisted">BW − %s lb</string>
     <string name="bodyweight_only">Bodyweight</string>
     <string name="weight_value">%s lb</string>
-    <string name="yes">Yes</string>
-    <string name="no">No</string>
     <string name="delete_exercise_confirmation">Are you sure you want to delete %s?</string>
     <string name="confirm">Confirm</string>
     <string name="delete">Delete</string>
@@ -142,6 +138,19 @@
     <string name="delete_used_exercise_confirmation">%1$s is used in %2$s. Deleting it removes it from your exercise list and pickers, but past workouts keep it with their sets. Delete it?</string>
     <string name="exercise_name_taken">You already have an exercise called %s</string>
     <string name="no_weight_yet">—</string>
+    <string name="exercise_latest">Latest %s</string>
+    <string name="exercise_pr_label">PR (lb)</string>
+    <string name="more_options">More options</string>
+    <string name="start_routine">Start %s</string>
+    <string name="routine_no_exercises">No exercises yet</string>
+    <plurals name="routine_exercise_count">
+        <item quantity="one">%d exercise</item>
+        <item quantity="other">%d exercises</item>
+    </plurals>
+    <plurals name="routine_set_count">
+        <item quantity="one">%d set</item>
+        <item quantity="other">%d sets</item>
+    </plurals>
     <plurals name="workout_count">
         <item quantity="one">%d workout</item>
         <item quantity="other">%d workouts</item>
