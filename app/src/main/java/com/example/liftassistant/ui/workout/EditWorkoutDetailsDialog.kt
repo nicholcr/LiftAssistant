@@ -20,15 +20,15 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.domain.workout.UpdateWorkoutDetails
 import kotlinx.coroutines.launch
@@ -54,7 +54,7 @@ internal fun EditWorkoutDetailsDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.edit_workout)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it; error = null },
@@ -108,7 +108,7 @@ private fun DateTimeRow(label: String, value: Date, onChange: (Date) -> Unit) {
     Column {
         Text(text = label, style = MaterialTheme.typography.labelMedium)
         Row(
-            horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.small),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedButton(onClick = { pickingDate = true }) {

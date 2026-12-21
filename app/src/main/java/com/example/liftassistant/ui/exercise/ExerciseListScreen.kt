@@ -24,13 +24,11 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,27 +36,29 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
+import com.example.liftassistant.ui.components.ConfirmDeleteDialog
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.SearchOff
+import com.example.liftassistant.ui.components.EmptyState
 import com.example.liftassistant.domain.workout.ExerciseCardRules
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.data.Exercise
@@ -95,7 +95,7 @@ fun ExerciseListScreen(
         topBar = {
             LiftAssistantTopAppBar(
                 title = stringResource(ExerciseListDestination.titleRes),
-                canNavigateBack = true,
+                canNavigateBack = false,
                 scrollBehavior = scrollBehavior,
                 navigateUp = onNavigateUp
             )
@@ -176,17 +176,17 @@ internal fun ExerciseListBody(
             onQueryChange = onSearchQueryChange,
             placeholder = stringResource(R.string.search_exercises),
             modifier = Modifier.padding(
-                start = dimensionResource(R.dimen.padding_medium),
-                end = dimensionResource(R.dimen.padding_medium),
+                start = Spacing.medium,
+                end = Spacing.medium,
                 top = contentPadding.calculateTopPadding(),
-                bottom = dimensionResource(R.dimen.padding_small)
+                bottom = Spacing.small
             )
         )
         if (allCategories.isNotEmpty()) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = dimensionResource(R.dimen.padding_medium)),
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small)),
-                modifier = Modifier.padding(bottom = dimensionResource(R.dimen.padding_small))
+                contentPadding = PaddingValues(horizontal = Spacing.medium),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.small),
+                modifier = Modifier.padding(bottom = Spacing.small)
             ) {
                 items(items = allCategories, key = { it.id }) { category ->
                     FilterChip(
@@ -199,22 +199,25 @@ internal fun ExerciseListBody(
         }
 
         if (filteredExercises.isEmpty()) {
-            Text(
-                text = stringResource(
-                    when {
-                        searchQuery.isNotBlank() -> R.string.empty_searched_exercise_list
-                        selectedCategoryId != null -> R.string.empty_filtered_exercise_list
-                        else -> R.string.empty_exercise_list
-                    }
-                ),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(dimensionResource(R.dimen.padding_medium))
-            )
+            when {
+                searchQuery.isNotBlank() -> EmptyState(
+                    icon = Icons.Default.SearchOff,
+                    title = stringResource(R.string.empty_searched_exercise_list)
+                )
+                selectedCategoryId != null -> EmptyState(
+                    icon = Icons.Default.SearchOff,
+                    title = stringResource(R.string.empty_filtered_exercise_list)
+                )
+                else -> EmptyState(
+                    icon = Icons.Default.FitnessCenter,
+                    title = stringResource(R.string.empty_exercise_list_title),
+                    message = stringResource(R.string.empty_exercise_list)
+                )
+            }
         } else {
             LazyColumn(
                 contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
-                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_small))
+                modifier = Modifier.padding(horizontal = Spacing.small)
             ) {
                 items(items = filteredExercises, key = { it.exercise.id }) { exerciseWithCategories ->
                     ExerciseCard(
@@ -224,7 +227,7 @@ internal fun ExerciseListBody(
                         onCardClick = { onCardClick(exerciseWithCategories.exercise.id) },
                         onEditClick = { onEditClick(exerciseWithCategories.exercise.id) },
                         onDeleteClick = { onDeleteClick(exerciseWithCategories) },
-                        modifier = Modifier.padding(dimensionResource(R.dimen.padding_small))
+                        modifier = Modifier.padding(Spacing.small)
                     )
                 }
             }
@@ -251,7 +254,7 @@ private fun ExerciseCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onCardClick() }
-                    .padding(dimensionResource(R.dimen.padding_medium)),
+                    .padding(Spacing.medium),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -307,8 +310,8 @@ private fun ExerciseDetails(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(dimensionResource(R.dimen.padding_medium)),
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+            .padding(Spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(Spacing.small)
     ) {
         ExerciseDetailRow(
             label = stringResource(R.string.pr_weight),
@@ -331,7 +334,7 @@ private fun ExerciseDetails(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))
+                horizontalArrangement = Arrangement.spacedBy(Spacing.small)
             ) {
                 exerciseWithCategories.categories.forEach { category ->
                     SuggestionChip(
@@ -426,20 +429,11 @@ private fun DeleteConfirmationDialog(
     } else {
         stringResource(R.string.delete_exercise_confirmation, pending.exercise.name)
     }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_exercise)) },
-        text = { Text(message) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.delete_exercise),
+        message = message,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 

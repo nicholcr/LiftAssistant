@@ -2,7 +2,6 @@
 
 package com.example.liftassistant.ui.home
 
-import android.app.AlertDialog
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,17 +29,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,6 +45,11 @@ import com.example.liftassistant.LiftAssistantTopAppBar
 import com.example.liftassistant.ui.AppViewModelProvider
 import com.example.liftassistant.ui.navigation.NavigationDestination
 import com.example.liftassistant.R
+import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.filled.History
+import com.example.liftassistant.ui.theme.Spacing
+import com.example.liftassistant.ui.components.PickerListItem
+import com.example.liftassistant.ui.components.EmptyState
 import com.example.liftassistant.ui.formatDuration
 import com.example.liftassistant.data.Workout
 import com.example.liftassistant.data.WorkoutRoutine
@@ -59,7 +60,7 @@ import java.util.Locale
 
 object HomeDestination : NavigationDestination {
     override val route = "home"
-    override val titleRes = R.string.app_name
+    override val titleRes = R.string.tab_history
 }
 
 @Composable
@@ -101,6 +102,7 @@ fun HomeScreen(
         HomeBody(
             workoutList = homeUiState.workoutList,
             onWorkoutClick = navigateToWorkoutSummary,
+            onStartWorkout = { showStartWorkoutDialog = true }.takeIf { homeUiState.inProgressWorkout == null },
             modifier = modifier.fillMaxSize(),
             contentPadding = innerPadding,
         )
@@ -127,17 +129,20 @@ internal fun HomeBody(
     workoutList: List<Workout>,
     onWorkoutClick: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp)
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    onStartWorkout: (() -> Unit)? = null
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
     ) {
         if (workoutList.isEmpty()) {
-            Text(
-                text = stringResource(R.string.empty_workout_list),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.titleLarge,
+            EmptyState(
+                icon = Icons.Default.History,
+                title = stringResource(R.string.empty_workout_list_title),
+                message = stringResource(R.string.empty_workout_list),
+                actionLabel = onStartWorkout?.let { stringResource(R.string.start_workout) },
+                onAction = onStartWorkout,
                 modifier = Modifier.padding(contentPadding)
             )
         } else {
@@ -145,7 +150,7 @@ internal fun HomeBody(
                 workoutList = workoutList,
                 onWorkoutClick = { onWorkoutClick(it.id) },
                 contentPadding = contentPadding,
-                modifier = Modifier.padding(horizontal = dimensionResource(R.dimen.padding_small))
+                modifier = Modifier.padding(horizontal = Spacing.small)
             )
         }
     }
@@ -166,7 +171,7 @@ private fun WorkoutList(
             WorkoutListItem(
                 workout = workout,
                 modifier = Modifier
-                    .padding(dimensionResource(id = R.dimen.padding_small))
+                    .padding(Spacing.small)
                     .clickable { onWorkoutClick(workout) }
             )
         }
@@ -183,8 +188,8 @@ private fun WorkoutListItem(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
-            modifier = Modifier.padding(dimensionResource(id = R.dimen.padding_large)),
-            verticalArrangement = Arrangement.spacedBy(dimensionResource(id = R.dimen.padding_small))
+            modifier = Modifier.padding(Spacing.large),
+            verticalArrangement = Arrangement.spacedBy(Spacing.small)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth()
@@ -220,48 +225,32 @@ private fun StartWorkoutDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.start_workout)) },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(
-                    dimensionResource(R.dimen.padding_small)
-                )
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
                 if (routineList.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.select_routine),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    LazyColumn(
-                        modifier = Modifier.weight(1f, fill = false)
-                    ) {
-                        items(
-                            items = routineList,
-                            key = { it.id }
-                        ) { routine ->
-                            TextButton(
+                    LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                        items(items = routineList, key = { it.id }) { routine ->
+                            PickerListItem(
+                                title = routine.name,
                                 onClick = { onStartFromRoutine(routine) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = routine.name,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Start
-                                )
-                            }
-                            HorizontalDivider()
+                                leadingContent = {
+                                    Icon(Icons.AutoMirrored.Filled.ListAlt, contentDescription = null)
+                                }
+                            )
                         }
                     }
+                    HorizontalDivider()
                 }
-                TextButton(
+                PickerListItem(
+                    title = stringResource(R.string.start_freeform_workout),
                     onClick = onStartFreeform,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(R.string.start_freeform_workout),
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Start
-                    )
-                }
+                    leadingContent = { Icon(Icons.Default.Add, contentDescription = null) },
+                    emphasized = true
+                )
             }
         },
         confirmButton = {},

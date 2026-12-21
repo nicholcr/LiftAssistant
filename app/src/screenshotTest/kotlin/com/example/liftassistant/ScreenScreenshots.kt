@@ -87,7 +87,7 @@ fun HistoryScreenScreenshot() {
     )
     LiftAssistantTheme {
         Scaffold(
-            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.app_name), canNavigateBack = false) },
+            topBar = { LiftAssistantTopAppBar(title = stringResource(R.string.tab_history), canNavigateBack = false) },
             bottomBar = { BottomBar(selected = 0) },
             floatingActionButton = {
                 ExtendedFloatingActionButton(

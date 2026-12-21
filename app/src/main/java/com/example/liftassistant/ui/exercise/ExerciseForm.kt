@@ -33,14 +33,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,6 +48,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.liftassistant.R
+import com.example.liftassistant.ui.theme.Spacing
+import com.example.liftassistant.ui.components.ConfirmDeleteDialog
 import com.example.liftassistant.data.Category
 import com.example.liftassistant.domain.exercise.DeleteCategory
 import com.example.liftassistant.ui.theme.LiftAssistantTheme
@@ -72,8 +73,8 @@ fun ExerciseForm(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(dimensionResource(R.dimen.padding_medium)),
-        verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_medium))
+            .padding(Spacing.medium),
+        verticalArrangement = Arrangement.spacedBy(Spacing.medium)
     ) {
         OutlinedTextField(
             value = formState.name,
@@ -114,7 +115,7 @@ fun ExerciseForm(
                 text = stringResource(R.string.stats_override_title),
                 style = MaterialTheme.typography.titleSmall
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_medium))) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.medium)) {
                 OutlinedTextField(
                     value = formState.prText,
                     onValueChange = { onFormStateChange(formState.copy(prText = it)) },
@@ -149,7 +150,7 @@ fun ExerciseForm(
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(
-                    dimensionResource(R.dimen.padding_small)
+                    Spacing.small
                 )
             ) {
                 availableCategories.forEach { category ->
@@ -223,14 +224,14 @@ fun CategoryManagerDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(
-                    dimensionResource(R.dimen.padding_small)
+                    Spacing.small
                 )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(
-                        dimensionResource(R.dimen.padding_small)
+                        Spacing.small
                     )
                 ) {
                     OutlinedTextField(
@@ -270,7 +271,7 @@ fun CategoryManagerDialog(
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(
-                                    dimensionResource(R.dimen.padding_small)
+                                    Spacing.small
                                 )
                             ) {
                                 OutlinedTextField(
@@ -401,7 +402,7 @@ private fun ReplacementTagDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.replace_tag_title, categoryName)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(dimensionResource(R.dimen.padding_small))) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.small)) {
                 Text(
                     LocalContext.current.resources.getQuantityString(
                         R.plurals.replace_tag_message, slotCount, categoryName, slotCount
@@ -438,34 +439,14 @@ private fun DeleteCategoryDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_category)) },
-        text = {
-            Text(
-                if (exerciseCount > 0)
-                    stringResource(
-                        R.string.delete_category_warning,
-                        categoryName,
-                        exerciseCount
-                    )
-                else
-                    stringResource(R.string.delete_category_confirmation, categoryName)
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = stringResource(R.string.confirm),
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        }
+    ConfirmDeleteDialog(
+        title = stringResource(R.string.delete_category),
+        message = if (exerciseCount > 0)
+            stringResource(R.string.delete_category_warning, categoryName, exerciseCount)
+        else
+            stringResource(R.string.delete_category_confirmation, categoryName),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
     )
 }
 
