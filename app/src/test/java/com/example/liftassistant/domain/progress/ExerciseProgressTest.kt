@@ -84,7 +84,7 @@ class ExerciseProgressTest {
     }
 
     @Test
-    fun recordDateIsTheFirstTimeTheBestWasDone() {
+    fun recordDateAndWorkoutAreTheFirstTimeTheBestWasDone() {
         // Newest first, as the DAO returns them; 155 × 10 was first done on day 5.
         val sessions = ExerciseProgress.sessions(
             listOf(
@@ -96,6 +96,7 @@ class ExerciseProgressTest {
         val record = ExerciseProgress.bestRepsByWeight(sessions).single()
         assertEquals(10, record.reps)
         assertEquals(Date(5 * 86_400_000L), record.date)
+        assertEquals(1, record.workoutId)
     }
 
     @Test

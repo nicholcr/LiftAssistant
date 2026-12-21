@@ -309,6 +309,8 @@ the same sets PR and latest weight use (R-WT-3). No schema change is needed.
 - R-PG-3: "Best reps at each weight": every weight used, heaviest first, with the most
   reps done at it and the first date that was done. A row is faded when a heavier weight
   has been done for at least as many reps. Eight rows show at first, with "Show all".
+  Tapping a row opens the summary of the workout where that best was first done, so a
+  mistyped set can be fixed there with Edit (the PR/Latest overrides change only the tiles).
 - R-PG-4: "History": every finished workout with the exercise, newest first, with date,
   workout name, every counted set ("135 × 10, 155 × 8") and the best set (top weight and
   the most reps at it). Tapping one opens that workout's summary.

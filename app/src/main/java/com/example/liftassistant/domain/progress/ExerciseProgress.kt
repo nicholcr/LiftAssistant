@@ -34,7 +34,7 @@ data class ExerciseSession(
 }
 
 /**
- * The most reps ever done at one weight (R-HI-5: "155 × 12"), and the first time it was done.
+ * The most reps ever done at one weight (R-HI-5: "155 × 12"), and the first workout it was done in.
  * [isBeaten] is true when a heavier weight has been done for at least as many reps, so this row
  * is no longer a record worth chasing.
  */
@@ -42,7 +42,9 @@ data class RepRecord(
     val weight: Float,
     val reps: Int,
     val date: Date,
-    val isBeaten: Boolean
+    val isBeaten: Boolean,
+    /** The workout the record was set in, so tapping the row can open it for correction. */
+    val workoutId: Int = 0
 )
 
 /** Pure functions behind the exercise progress screen. */
@@ -68,10 +70,10 @@ object ExerciseProgress {
 
     /**
      * For every weight ever used, the most reps done at it, heaviest weight first. When the same
-     * best was hit more than once, [RepRecord.date] is the first time.
+     * best was hit more than once, [RepRecord.date] and [RepRecord.workoutId] are the first time.
      */
     fun bestRepsByWeight(sessions: List<ExerciseSession>): List<RepRecord> {
-        data class Best(val reps: Int, val date: Date)
+        data class Best(val reps: Int, val date: Date, val workoutId: Int)
 
         val best = HashMap<Float, Best>()
         sessions.forEach { session ->
@@ -80,7 +82,7 @@ object ExerciseProgress {
                 if (current == null || set.reps > current.reps ||
                     (set.reps == current.reps && session.date < current.date)
                 ) {
-                    best[set.weight] = Best(set.reps, session.date)
+                    best[set.weight] = Best(set.reps, session.date, session.workoutId)
                 }
             }
         }
@@ -93,7 +95,8 @@ object ExerciseProgress {
                     weight = weight,
                     reps = record.reps,
                     date = record.date,
-                    isBeaten = mostRepsHeavier >= record.reps
+                    isBeaten = mostRepsHeavier >= record.reps,
+                    workoutId = record.workoutId
                 ).also { mostRepsHeavier = maxOf(mostRepsHeavier, record.reps) }
             }
     }
